@@ -1,4 +1,3 @@
-import { PhoneLogin } from './phone-login';
 import { apiFetch } from './api.js';
 import React, { useEffect, useState } from 'react';
 import { browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, setPersistence, signInWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -19,7 +18,6 @@ export function DoctorPortal() {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [passwordForm, setPasswordForm] = useState(false);
-  const [phoneLogin, setPhoneLogin] = useState(false);
   const [refresh, setRefresh] = useState(0);
   useEffect(() => auth ? onAuthStateChanged(auth, next => { setUser(next); setProfile(null); setAppointments([]); setChecking(Boolean(next)); setPasswordForm(false); }) : undefined, []);
   async function request(currentUser, path, options = {}) {

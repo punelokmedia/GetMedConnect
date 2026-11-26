@@ -99,7 +99,7 @@ export function DoctorAccessPage({ title, description, children }) {
 }
 
 export function DoctorSignIn({ checking, configured, busy, error, notice, onLogin, onClearError }) {
-  const [phoneLogin, setPhoneLogin] = useState(false);
+  const [phoneLogin, setPhoneLogin] = useState(true);
   function selectMethod(usePhone) {
     setPhoneLogin(usePhone);
     onClearError();
@@ -111,11 +111,11 @@ export function DoctorSignIn({ checking, configured, busy, error, notice, onLogi
         {error && <p className="notice notice-error" role="alert">{error}</p>}
         {notice && <p className="notice notice-success" role="status">{notice}</p>}
         <div className="access-methods" role="group" aria-label="Sign-in method">
-          <button type="button" aria-pressed={!phoneLogin} disabled={busy} onClick={() => selectMethod(false)}>
-            <LoginIcon name="mail"/> Email &amp; Password
-          </button>
           <button type="button" aria-pressed={phoneLogin} disabled={busy} onClick={() => selectMethod(true)}>
             <LoginIcon name="phone"/> Phone Verification
+          </button>
+          <button type="button" aria-pressed={!phoneLogin} disabled={busy} onClick={() => selectMethod(false)}>
+            <LoginIcon name="mail"/> Email &amp; Password
           </button>
         </div>
         {phoneLogin ? <PhoneLogin configured={configured}/> :
