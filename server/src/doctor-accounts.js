@@ -33,23 +33,34 @@ export function createDoctorAccountService({ accounts, auth, notifyEmail = null 
         }
       }
     },
-    async create(id) {
+    async create(id, { phoneOnly = false } = {}) {
       ready();
       const doctor = await accounts.doctor(id);
       if (!doctor) throw fail(404, 'Doctor not found.');
       if (await accounts.getByDoctor(id)) throw fail(409, 'This doctor already has a login. Use Reset password.');
-      const password = temporaryPassword();
-      const user = await auth.createUser({ uid: `gmc-doctor-${id}`, email: doctor.email, displayName: doctor.name, password, ...(doctor.phone ? { phoneNumber: `+${normalizeWhatsAppPhone(doctor.phone)}` } : {}), disabled: true });
-      try { await accounts.create({ doctorId: id, firebaseUid: user.uid, loginEmail: doctor.email.toLowerCase() }); }
+      let phoneNumber;
+      try { if (doctor.phone) phoneNumber = `+${normalizeWhatsAppPhone(doctor.phone)}`; }
+      catch { throw fail(400, 'Enter a valid registered mobile number with country code.'); }
+      if (phoneOnly && !phoneNumber) throw fail(400, 'Register a mobile number first.');
+      if (!phoneOnly && !doctor.email) throw fail(400, 'Register an email or create a mobile login.');
+      const password = phoneOnly ? null : temporaryPassword();
+      const user = await auth.createUser({
+        uid: `gmc-doctor-${id}`, displayName: doctor.name, disabled: true,
+        ...(phoneNumber ? { phoneNumber } : {}),
+        ...(!phoneOnly ? { email: doctor.email, password } : {}),
+      });
+      try { await accounts.create({ doctorId: id, firebaseUid: user.uid, loginEmail: phoneOnly ? null : doctor.email.toLowerCase() }); }
       catch (error) { await auth.deleteUser(user.uid).catch(() => {}); throw error; }
       // Fail closed if either activation step fails; admin can reset/enable the linked account.
       await auth.updateUser(user.uid, { disabled: false });
       await accounts.setEnabled(id, true);
+      if (phoneOnly) return { success: true };
       const emailNotification = await notifySafely(notifyEmail, { event: 'created', email: doctor.email, temporaryPassword: password });
       return { email: doctor.email, temporaryPassword: password, emailNotification };
     },
     async reset(id) {
       const account = await requireAccount(id);
+      if (!account.loginEmail) throw fail(400, 'This account signs in by mobile verification.');
       const password = temporaryPassword();
       await accounts.requirePasswordChange(id);
       await auth.updateUser(account.firebaseUid, { password });
@@ -90,7 +101,11 @@ export function doctorAccountAdminRouter(service) {
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   router.get('/doctor-accounts', async (_req, res) => res.json({ accounts: await service.list() }));
   router.use('/doctors/:doctorId/account', (req, res, next) => { if (!idSchema.safeParse(req.params.doctorId).success) return res.status(400).json({ error: 'Invalid doctor ID.' }); next(); });
-  router.post('/doctors/:id/account', async (req, res) => res.status(201).json(await service.create(req.params.id)));
+  router.post('/doctors/:id/account', async (req, res) => {
+    const parsed = z.object({ phoneOnly: z.boolean().optional() }).strict().safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ error: 'Check the login type.' });
+    res.status(201).json(await service.create(req.params.id, parsed.data));
+  });
   router.post('/doctors/:id/account/reset', async (req, res) => res.json(await service.reset(req.params.id)));
   router.post('/doctors/:id/account/phone', async (req, res) => res.json(await service.linkPhone(req.params.id)));
   router.patch('/doctors/:id/account', async (req, res) => {
@@ -176,15 +191,19 @@ export function createDoctorPortalRouter({ accounts, auth, profiles = null, noti
       if (!phone || phone !== verifiedPhone) return res.status(403).json({ error: 'Your phone login is not linked to your registered doctor number. Contact your administrator.' });
       if (provider === 'custom' && identity.doctor_sms_credentials_at !== new Date(account.credentialsIssuedAt).getTime()) return res.status(401).json({ error: 'Your credentials changed. Sign in again.' });
     }
-    if (!identity.auth_time || identity.auth_time * 1000 < new Date(account.credentialsIssuedAt).getTime()) return res.status(401).json({ error: 'Your credentials changed. Wait a moment and sign in again.' });
+    if (!identity.auth_time || (provider !== 'custom' && identity.auth_time * 1000 < new Date(account.credentialsIssuedAt).getTime())) return res.status(401).json({ error: 'Your credentials changed. Wait a moment and sign in again.' });
     req.doctorAccount = account;
+    req.doctorPhoneSession = provider === 'phone' || provider === 'custom';
+    req.verifiedDoctorPhone = identity.doctor_sms_phone ?? identity.phone_number;
     next();
   });
   router.get('/me', async (req, res) => {
     const doctor = profiles ? await profiles.get(req.doctorAccount.doctorId) : await accounts.doctor(req.doctorAccount.doctorId);
-    res.json({ doctor, account: accountView(req.doctorAccount) });
+    const account = accountView(req.doctorAccount);
+    res.json({ doctor, phoneSession: req.doctorPhoneSession, account: req.doctorPhoneSession ? { ...account, mustChangePassword: false } : account });
   });
   router.post('/password', async (req, res) => {
+    if (req.doctorAccount.loginEmail === null) return res.status(400).json({ error: 'This account signs in by mobile verification.' });
     const parsed = z.object({ password: z.string().min(8).max(128) }).strict().safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: typeof req.body?.password === 'string' && req.body.password.length < 8 ? 'Password must contain at least 8 characters.' : 'Use a password with 8-128 characters.' });
     await accounts.requirePasswordChange(req.doctorAccount.doctorId);
@@ -195,13 +214,16 @@ export function createDoctorPortalRouter({ accounts, auth, profiles = null, noti
     res.json({ success: true, signInAgain: true, emailNotification });
   });
   router.use((req, res, next) => {
-    if (req.doctorAccount.mustChangePassword) return res.status(403).json({ error: 'Change your temporary password before accessing patients.', code: 'PASSWORD_CHANGE_REQUIRED' });
+    if (req.doctorAccount.mustChangePassword && !req.doctorPhoneSession) return res.status(403).json({ error: 'Change your temporary password before accessing patients.', code: 'PASSWORD_CHANGE_REQUIRED' });
     next();
   });
   router.put('/profile', async (req, res) => {
     if (!profiles) return res.status(503).json({ error: 'Doctor profile database is not configured.' });
     const parsed = profileSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Check your profile fields.', fields: parsed.error.flatten().fieldErrors });
+    if (req.doctorPhoneSession && registeredPhone(parsed.data) !== req.verifiedDoctorPhone) {
+      return res.status(400).json({ error: 'Ask your administrator to change your sign-in mobile number.', fields: { phone: ['Your mobile number is assigned by your administrator.'] } });
+    }
     try {
       const doctor = await profiles.update(req.doctorAccount.doctorId, parsed.data);
       if (!doctor) return res.status(404).json({ error: 'Doctor not found.' });

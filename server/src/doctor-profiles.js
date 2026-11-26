@@ -11,7 +11,7 @@ const photo = z.string().max(350000).refine(value => {
 export const profileSchema = z.object({
   name: text, gender: z.enum(['Male', 'Female', 'Non-binary', 'Prefer not to say']),
   age: z.union([z.literal(''), z.coerce.number().int().min(18).max(120)]),
-  phone: z.string().trim().regex(/^\+?[\d ()-]{7,20}$/), email: z.email(),
+  phone: z.string().trim().regex(/^\+?[\d ()-]{7,20}$/), email: z.union([z.email(), z.literal('')]),
   qualification: text, specialty: text, experience: z.coerce.number().int().min(0).max(80),
   registration: text, council: text, clinic: text, address: z.string().trim().min(1).max(500),
   city: text, pincode: z.string().regex(/^\d{6}$/), bio: z.string().trim().min(1).max(250),

@@ -6,3 +6,9 @@
 button.danger { background: #b42318; color: #fff; }
 .record-actions { position: sticky; right: 0; background: #fff; min-width: 150px; box-shadow: -4px 0 6px #213d3a0a; }
 th.record-actions { background: #f7faf8; }
+
+.doctor-feedback {
+  min-width: 12rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

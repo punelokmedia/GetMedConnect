@@ -8,7 +8,7 @@ import { createTwilioVerify } from '../src/twilio-verify.js';
 
 test('admin provisions doctor logins, requires password replacement, enforces ownership, and revokes disabled access', async () => {
   const doctorA = { id: randomUUID(), name: 'Doctor A', email: 'a@example.invalid', phone: '9876543210' };
-  const doctorB = { id: randomUUID(), name: 'Doctor B', email: 'b@example.invalid' };
+  const doctorB = { id: randomUUID(), name: 'Doctor B', email: '', phone: '9876543212' };
   const rows = [];
   const appointments = [{ id: randomUUID(), doctorId: doctorA.id, status: 'Scheduled', outcome: 'Pending' }, { id: randomUUID(), doctorId: doctorB.id, status: 'Scheduled', outcome: 'Pending' }];
   const users = new Map();
@@ -185,5 +185,21 @@ test('admin provisions doctor logins, requires password replacement, enforces ow
     assert.equal(records.doctors.includes(doctorA), false);
     assert.equal(users.has(uid), false);
     assert.equal(users.has('self-created-account'), true);
+    const mobileRoute = `/api/admin/doctors/${doctorB.id}/account`;
+    const mobileAccount = await request(mobileRoute, 'admin-test', { phoneOnly: true }, 'POST');
+    assert.equal(mobileAccount.status, 201);
+    assert.deepEqual(mobileAccount.data, { success: true });
+    const mobileUser = users.get(`gmc-doctor-${doctorB.id}`);
+    assert.equal(mobileUser.email, undefined);
+    assert.equal(mobileUser.password, undefined);
+    await request('/api/doctor-sms/phone/start', '', { phone: doctorB.phone }, 'POST');
+    const mobileLogin = await request('/api/doctor-sms/phone/check', '', { phone: doctorB.phone, code: '0123' }, 'POST');
+    assert.equal(mobileLogin.status, 200);
+    const mobileProfile = await request('/api/doctor-sms/me', mobileLogin.data.token);
+    assert.equal(mobileProfile.data.account.loginEmail, null);
+    assert.equal(mobileProfile.data.account.mustChangePassword, false);
+    const mobileAppointments = await request('/api/doctor-sms/appointments', mobileLogin.data.token);
+    assert.equal(mobileAppointments.status, 200);
+    assert.equal(mobileAppointments.data.appointments[0].doctorId, doctorB.id);
   } finally { await new Promise(resolve => server.close(resolve)); }
 });

@@ -19,7 +19,10 @@ export const columns = {
 const sqlName = name => name.replace(/[A-Z]/g, match => `_${match.toLowerCase()}`);
 export function selectRecords(collection) {
   if (!Object.hasOwn(columns, collection)) throw new Error('Unknown collection.');
-  return `SELECT ${columns[collection].map(key => `${sqlName(key)} AS "${key}"`).join(', ')} FROM gmc.${collection} ORDER BY created_at, id`;
+  const fields = columns[collection].map(key => `${sqlName(key)} AS "${key}"`);
+  // Feedback is written by the doctor portal. Admin upserts must leave it alone.
+  if (collection === 'appointments') fields.push('doctor_feedback AS "doctorFeedback"');
+  return `SELECT ${fields.join(', ')} FROM gmc.${collection} ORDER BY created_at, id`;
 }
 function serialize(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value instanceof Date ? value.toISOString() : value]));

@@ -155,9 +155,9 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
       </aside>
       <main className="mint-main" ref={main} tabIndex={-1}>
         {page === 'Doctor Profile' ? <>
-          <ProfileForm doctor={doctor} onSave={onProfileSave} onCancel={() => navigate('Dashboard')} Icon={Icon}/>
+          <ProfileForm phoneLocked={profile.phoneSession} doctor={doctor} onSave={onProfileSave} onCancel={() => navigate('Dashboard')} Icon={Icon}/>
           <div className="mint-account">
-            <button className="mint-button" onClick={onPassword}><Icon name="lock"/>Change Password</button>
+            {profile.account.loginEmail && <button className="mint-button" onClick={onPassword}><Icon name="lock"/>Change Password</button>}
             <button className="mint-button solid" onClick={() => signOutDialog.current.showModal()}><Icon name="exit"/>Sign Out</button>
           </div>
         </> : <>

@@ -4,8 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { app as enquiryApp, configured, frontendOrigins } from './runtime.js';
 import { createAdminRouter } from './admin.js';
-// WhatsApp messaging to patients and doctors is temporarily disabled.
-// import { createWhatsAppNotifier } from './whatsapp.js';
+import { createWhatsAppNotifier } from './whatsapp.js';
 import { createPool, createPostgresStore } from './database.js';
 import { createLiveService } from './realtime.js';
 import { getDoctorAuth } from './firebase-admin.js';
@@ -26,7 +25,6 @@ const accounts = createDoctorAccountStore(pool);
 const auth = getDoctorAuth();
 const profiles = createDoctorProfileStore(pool);
 const notifyEmail = createDoctorEmailNotifier();
-/* Re-enable this block and the router options below to resume WhatsApp messages.
 const notifyAppointment = createWhatsAppNotifier();
 async function notifyDoctorAppointment({ appointment }) {
   const data = await store.read();
@@ -34,16 +32,15 @@ async function notifyDoctorAppointment({ appointment }) {
   if (!appointment) return;
   return notifyAppointment({ event: 'status', appointment, patient: data.leads.find(row => row.id === appointment.leadId), doctor: data.doctors.find(row => row.id === appointment.doctorId) });
 }
-*/
 app.use('/api/doctor', express.json({ limit: '400kb' }), createDoctorPortalRouter({
   accounts, auth, profiles, notifyEmail, smsVerify: createTwilioVerify(),
-  // notifyAppointment: notifyDoctorAppointment,
+  notifyAppointment: notifyDoctorAppointment,
 }));
 app.use('/api/admin', express.json({ limit: '400kb' }), createAdminRouter({
   token: process.env.ADMIN_API_TOKEN,
   store,
   profiles,
-  // notifyAppointment,
+  notifyAppointment,
   live: createLiveService(),
   accountService: createDoctorAccountService({ accounts, auth, notifyEmail }),
 }));

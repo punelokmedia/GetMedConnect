@@ -11,7 +11,7 @@ import { profileSchema, profileFailure } from './doctor-profiles.js';
 const text = z.string().trim().min(1).max(200);
 const phone = z.string().trim().regex(/^\+?[\d ()-]{7,20}$/);
 const leadSchema = z.object({ name: text, phone, specialty: text, city: text, source: text.default('Admin'), status: z.enum(['New', 'Contacted', 'Qualified', 'Closed']).default('New'), feedback: z.string().trim().max(1000).optional() });
-export const doctorSchema = z.object({ name: text, email: z.email(), phone, specialty: text, city: text, registrationNumber: text, status: z.enum(['Pending', 'Active', 'Inactive']).default('Pending') });
+export const doctorSchema = z.object({ name: text, email: z.union([z.email(), z.literal('')]).default(''), phone, specialty: text, city: text, registrationNumber: text, status: z.enum(['Pending', 'Active', 'Inactive']).default('Pending') });
 const appointmentSchema = z.object({ leadId: text, doctorId: text, scheduledAt: z.iso.datetime({ offset: true }), status: z.enum(['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No-show']).default('Scheduled'), outcome: z.enum(['Pending', 'Converted', 'Not converted']).default('Pending'), notes: z.string().trim().max(1000).default('') });
 
 export function createAdminStore(path) {
@@ -133,6 +133,14 @@ export function createAdminRouter({ store, token, live = null, accountService = 
       }
     });
   }
-  router.use((_error, _req, res, _next) => res.status(500).json({ error: 'Admin storage is unavailable.' }));
+  router.use((error, req, res, _next) => {
+    const code = error.code ?? error.cause?.code;
+    console.error('Admin storage request failed', {
+      method: req.method,
+      route: req.route?.path,
+      code: typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : 'UNKNOWN',
+    });
+    res.status(500).json({ error: 'Admin storage is unavailable.' });
+  });
   return router;
 }

@@ -10,7 +10,7 @@ function ProfileSection({ title, icon, Icon, children }) {
   </section>;
 }
 
-export function ProfileForm({ doctor, savedDraft, onSave, onCancel, Icon }) {
+export function ProfileForm({ doctor, savedDraft, onSave, onCancel, Icon, phoneLocked }) {
   const defaults = emptyProfile(doctor);
   const initial = { ...Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, doctor[key] ?? value])), ...savedDraft };
   const [values, setValues] = useState(initial);
@@ -141,8 +141,8 @@ export function ProfileForm({ doctor, savedDraft, onSave, onCancel, Icon }) {
             {field('age', 'Age', { type: 'number', required: false, min: 18, max: 120 })}
           </div>
           <div className="profile-grid">
-            {field('phone', 'Mobile Number', { type: 'tel', autoComplete: 'tel', pattern: String.raw`[+0-9 \(\)\-]{7,20}`, maxLength: 20 })}
-            {field('email', 'Email Address', { type: 'email', autoComplete: 'email' })}
+            {field('phone', 'Mobile Number', { type: 'tel', autoComplete: 'tel', pattern: String.raw`[+0-9 \(\)\-]{7,20}`, maxLength: 20, readOnly: phoneLocked })}
+            {field('email', 'Email Address', { type: 'email', autoComplete: 'email', required: false })}
           </div>
         </ProfileSection>
 
