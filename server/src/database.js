@@ -12,7 +12,7 @@ export function createPool(connectionString = process.env.DATABASE_URL) {
 }
 
 export const columns = {
-  leads: ['id', 'name', 'phone', 'specialty', 'city', 'source', 'status', 'createdAt', 'updatedAt'],
+  leads: ['id', 'name', 'phone', 'specialty', 'city', 'source', 'status', 'feedback', 'createdAt', 'updatedAt'],
   doctors: ['id', 'name', 'email', 'phone', 'specialty', 'city', 'registrationNumber', 'status', 'createdAt', 'updatedAt'],
   appointments: ['id', 'leadId', 'doctorId', 'scheduledAt', 'status', 'outcome', 'notes', 'createdAt', 'updatedAt'],
 };
@@ -60,7 +60,7 @@ export function createPostgresStore(pool) {
         await client.query('SELECT pg_advisory_xact_lock(724193651)');
         const data = await readRecords(client);
         const before = structuredClone(data);
-        const value = change(data);
+        const value = await change(data, client);
         // Remove dependent rows first, within the same transaction as the record.
         for (const collection of ['appointments', 'doctors', 'leads']) {
           const retained = new Set(data[collection].map(row => row.id));

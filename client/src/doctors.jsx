@@ -7,7 +7,7 @@ const pageSize = 3;
 const apiPageSize = 12;
 const savedKey = 'getmedconnect.savedDoctors';
 const specials = ['Fertility', 'Hair Care', 'Skin & Dermatology', 'Women’s Health', 'Dental Care', 'Diagnostics'];
-const navLinks = [['Home', '/'], ['Find Healthcare', '/#specialties'], ['Our Clinics', '/#clinics'], ['Our Doctors', '/doctors'], ['FAQs', '/#faqs']];
+const navLinks = [['Home', '/'], ['Find Healthcare', '/#specialties'], ['Our Clinics', '/#clinics'], ['FAQs', '/#faqs']];
 const filtersList = [
   ['q', 'Doctor or specialty', 'Search by name or specialty', 'search'],
   ['city', 'City', 'Enter a city', 'location'],
@@ -24,7 +24,7 @@ function enquiryLink(doctor) {
   return '/?' + query;
 }
 
-export function SiteHeader({ current = '/doctors', onEnquire }) {
+export function SiteHeader({ current = '/', onEnquire }) {
   const [open, setOpen] = useState(false);
   function enquiryButton(className) {
     const label = <>Enquire Now <span aria-hidden="true">→</span></>;

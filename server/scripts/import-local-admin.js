@@ -10,6 +10,7 @@ for (const [collection, keys] of Object.entries(columns)) {
   if (!Array.isArray(local[collection])) throw new Error(`Missing ${collection} array.`);
   const ids = new Set();
   for (const row of local[collection]) {
+    if (collection === 'leads' && row.feedback === undefined) row.feedback = '';
     z.uuid().parse(row.id);
     if (ids.has(row.id)) throw new Error(`Duplicate ID in ${collection}.`);
     ids.add(row.id);

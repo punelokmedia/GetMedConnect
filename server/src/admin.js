@@ -10,7 +10,7 @@ import { profileSchema, profileFailure } from './doctor-profiles.js';
 
 const text = z.string().trim().min(1).max(200);
 const phone = z.string().trim().regex(/^\+?[\d ()-]{7,20}$/);
-const leadSchema = z.object({ name: text, phone, specialty: text, city: text, source: text.default('Admin'), status: z.enum(['New', 'Contacted', 'Qualified', 'Closed']).default('New') });
+const leadSchema = z.object({ name: text, phone, specialty: text, city: text, source: text.default('Admin'), status: z.enum(['New', 'Contacted', 'Qualified', 'Closed']).default('New'), feedback: z.string().trim().max(1000).optional() });
 export const doctorSchema = z.object({ name: text, email: z.email(), phone, specialty: text, city: text, registrationNumber: text, status: z.enum(['Pending', 'Active', 'Inactive']).default('Pending') });
 const appointmentSchema = z.object({ leadId: text, doctorId: text, scheduledAt: z.iso.datetime({ offset: true }), status: z.enum(['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No-show']).default('Scheduled'), outcome: z.enum(['Pending', 'Converted', 'Not converted']).default('Pending'), notes: z.string().trim().max(1000).default('') });
 
@@ -25,7 +25,7 @@ export function createAdminStore(path) {
     update(change) {
       const result = queue.then(async () => {
         const data = await read();
-        const value = change(data);
+        const value = await change(data);
         await mkdir(dirname(path), { recursive: true });
         await writeFile(`${path}.tmp`, JSON.stringify(data, null, 2), { mode: 0o600 });
         await rename(`${path}.tmp`, path);
@@ -84,6 +84,7 @@ export function createAdminRouter({ store, token, live = null, accountService = 
           const existing = method === 'patch' ? data[collection].find(row => row.id === req.params.id) : null;
           if (method === 'patch' && !existing) throw Object.assign(new Error('Record not found.'), { status: 404 });
           const record = { ...(existing || { id: randomUUID(), createdAt: new Date().toISOString() }), ...parsed.data, updatedAt: new Date().toISOString() };
+          if (collection === 'leads') record.feedback ??= '';
           if (collection === 'doctors' && record.registrationNumber.toLowerCase() !== 'na' && data.doctors.some(row => row.id !== record.id && row.registrationNumber.toLowerCase() === record.registrationNumber.toLowerCase())) throw new Error('This registration number is already registered.');
           if (collection === 'appointments') {
             const doctor = data.doctors.find(row => row.id === record.doctorId);
@@ -113,12 +114,15 @@ export function createAdminRouter({ store, token, live = null, accountService = 
   for (const collection of ['leads', 'doctors', 'appointments']) {
     router.delete('/' + collection + '/:id', async (req, res) => {
       try {
-        await store.update(data => {
+        await store.update(async (data, client) => {
           const index = data[collection].findIndex(row => row.id === req.params.id);
           if (index < 0) throw Object.assign(new Error('Record not found.'), { status: 404 });
           const reference = collection === 'doctors' ? 'doctorId' : 'leadId';
           if (collection !== 'appointments' && data.appointments.some(row => row[reference] === req.params.id)) {
             throw Object.assign(new Error('Delete linked appointments before deleting this record.'), { status: 409 });
+          }
+          if (collection === 'doctors' && accountService) {
+            await accountService.deleteFirebaseLogin(req.params.id, client);
           }
           data[collection].splice(index, 1);
         });

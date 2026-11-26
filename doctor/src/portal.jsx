@@ -26,7 +26,7 @@ export function DoctorPortal() {
     const token = await currentUser.getIdToken();
     const response = await apiFetch(`/api/doctor${path}`, { ...options, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, cache: 'no-store' });
     const result = await response.json();
-    if (!response.ok) throw Object.assign(new Error(result.error || 'Could not load the doctor workspace.'), { status: response.status });
+    if (!response.ok) throw Object.assign(new Error(result.error || 'Could not load the doctor workspace.'), { status: response.status, fields: result.fields });
     return result;
   }
   useEffect(() => {
@@ -77,19 +77,27 @@ export function DoctorPortal() {
     finally { setBusy(false); }
   }
   async function updateAppointment(row, changes) {
-    setBusy(true); setError('');
-    try {
-      await request(user, `/appointments/${row.id}`, { method: 'PATCH', body: JSON.stringify({ status: row.status, outcome: row.outcome, ...changes }) });
-      setRefresh(value => value + 1);
-    } catch (error) { setError(friendlyError(error)); }
-    finally { setBusy(false); }
+    const result = await request(user, `/appointments/${row.id}`, {
+      method: 'PATCH', body: JSON.stringify(changes),
+    });
+    const saved = result.appointment ?? result;
+    setAppointments(previous => previous.map(appointment =>
+      appointment.id === row.id ? { ...appointment, status: saved.status, outcome: saved.outcome } : appointment));
+    setRefresh(value => value + 1);
+  }
+  async function saveFeedback(row, feedback) {
+    const saved = await request(user, `/appointments/${row.id}/feedback`, {
+      method: 'PUT', body: JSON.stringify({ feedback }),
+    });
+    setAppointments(previous => previous.map(appointment =>
+      appointment.id === row.id ? { ...appointment, feedback: saved.feedback } : appointment));
   }
   async function saveProfile(values) {
     const result = await request(user, '/profile', { method: 'PUT', body: JSON.stringify(values) });
     setProfile(previous => ({ ...previous, doctor: result.doctor }));
   }
   const needsPassword = profile?.account.mustChangePassword || passwordForm;
-  if (profile && !needsPassword && !checking) return <DoctorDashboard profile={profile} appointments={appointments} busy={busy} error={error} onRefresh={() => setRefresh(value => value + 1)} onPassword={() => setPasswordForm(true)} onSignOut={() => signOut(auth)} onUpdate={updateAppointment} onProfileSave={saveProfile}/>;
+  if (profile && !needsPassword && !checking) return <DoctorDashboard profile={profile} appointments={appointments} busy={busy} error={error} onRefresh={() => setRefresh(value => value + 1)} onPassword={() => setPasswordForm(true)} onSignOut={() => signOut(auth)} onUpdate={updateAppointment} onProfileSave={saveProfile} onFeedbackSave={saveFeedback}/>;
   if (!user) return <DoctorSignIn checking={checking} configured={isFirebaseConfigured} busy={busy} error={error} notice={notice} onLogin={login} onClearError={() => setError('')}/>;
 
   if (checking) {

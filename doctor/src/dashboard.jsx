@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './dashboard.css';
 import { ProfileForm } from './profile-form';
 
@@ -46,10 +46,85 @@ function DashboardAsset({ name, ...props }) {
   return <img src={`/dashboard/${name}.svg`} alt="" {...props}/>;
 }
 
-export function DoctorDashboard({ profile, appointments, busy, error, onRefresh, onPassword, onSignOut, onUpdate, onProfileSave }) {
+function FeedbackForm({ row, onSave }) {
+  const pending = useRef(false);
+  const [feedback, setFeedback] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 4000);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (pending.current) return;
+    const value = feedback.trim();
+    setSaved(false);
+    if (!value) {
+      setError('Enter feedback before saving.');
+      return;
+    }
+    pending.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(row, value);
+      setFeedback('');
+      setSaved(true);
+    } catch {
+      setError('Could not save feedback. Please try again.');
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
+  return <form className="mint-feedback" onSubmit={submit}>
+    <label>Feedback<textarea name="feedback" value={feedback} maxLength={1000} rows={3} disabled={saving} aria-invalid={Boolean(error)} onChange={event => { setFeedback(event.target.value); setError(''); setSaved(false); }}/></label>
+    <button type="submit" className="mint-button" disabled={saving}>{saving ? 'Saving…' : 'Save feedback'}</button>
+    {error && <span className="mint-control-error" role="alert">{error}</span>}
+    {saved && <span role="status">Feedback saved successfully.</span>}
+  </form>;
+}
+
+function OutcomeField({ row, onSave }) {
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState(null);
+  const completed = row.status === 'Completed';
+
+  async function save(changes, successMessage) {
+    setSaving(true);
+    setMessage(null);
+    try {
+      await onSave(row, changes);
+      setMessage({ text: successMessage });
+    } catch (error) {
+      setMessage({ error: true, text: error.message || 'Could not save the appointment. Please try again.' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <div className="mint-outcome">
+    <label>Consultation outcome<select aria-label={`Consultation outcome for ${row.patientName}`} value={row.outcome} disabled={saving || !completed} onChange={event => save({ outcome: event.target.value }, 'Outcome saved.')}>
+      <option>Pending</option><option>Converted</option>
+      {row.outcome === 'Not converted' && <option disabled>Not converted</option>}
+    </select></label>
+    {!completed && <button type="button" className="mint-button" disabled={saving} onClick={() => save({ status: 'Completed', outcome: 'Pending' }, 'Appointment completed.')}>Mark completed</button>}
+    {saving && <span role="status">Saving…</span>}
+    {message && <span className={message.error ? 'mint-control-error' : undefined} role={message.error ? 'alert' : 'status'}>{message.text}</span>}
+  </div>;
+}
+
+export function DoctorDashboard({ profile, appointments, busy, error, onRefresh, onPassword, onSignOut, onUpdate, onProfileSave, onFeedbackSave }) {
   const [page, setPage] = useState('Dashboard');
   const help = useRef(null);
   const notifications = useRef(null);
+  const signOutDialog = useRef(null);
   const main = useRef(null);
   const doctor = profile.doctor;
   const completed = appointments.filter(row => row.status === 'Completed');
@@ -83,7 +158,7 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
           <ProfileForm doctor={doctor} onSave={onProfileSave} onCancel={() => navigate('Dashboard')} Icon={Icon}/>
           <div className="mint-account">
             <button className="mint-button" onClick={onPassword}><Icon name="lock"/>Change Password</button>
-            <button className="mint-button solid" onClick={onSignOut}><Icon name="exit"/>Sign Out</button>
+            <button className="mint-button solid" onClick={() => signOutDialog.current.showModal()}><Icon name="exit"/>Sign Out</button>
           </div>
         </> : <>
           <header className="mint-header">
@@ -113,7 +188,10 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
                 <div className="mint-appointments">{rows.map(row => <article className="mint-appointment" key={row.id}>
                   <div className="mint-patient-heading"><div><p className="mint-eyebrow">Assigned patient</p><h4><span className="mint-avatar small"><Icon name="user"/></span>{row.patientName}</h4></div><span className={`mint-status ${row.status.toLowerCase()}`}><Icon name={row.status === 'Completed' ? 'check' : 'clock'}/>{row.status}</span></div>
                   <div className="mint-appointment-body"><dl className="mint-details">{[['phone', 'Phone number', <a href={`tel:${row.patientPhone}`}>{row.patientPhone}</a>], ['user', 'Specialty', row.specialty], ['pin', 'City', row.city], ['calendar', 'Appointment date and time', <time dateTime={row.scheduledAt}>{new Date(row.scheduledAt).toLocaleString()}</time>]].map(([icon, label, value]) => <div key={label}><Icon name={icon}/><div><dt>{label}</dt><dd>{value}</dd></div></div>)}</dl>
-                    <div className="mint-controls"><label>Appointment status<select aria-label={`Appointment status for ${row.patientName}`} value={row.status} disabled={busy} onChange={event => onUpdate(row, { status: event.target.value, ...(event.target.value !== 'Completed' ? { outcome: 'Pending' } : {}) })}>{['Scheduled','Confirmed','Completed','Cancelled','No-show'].map(status => <option key={status}>{status}</option>)}</select></label><label>Consultation outcome<select aria-label={`Consultation outcome for ${row.patientName}`} value={row.outcome} disabled={busy || row.status !== 'Completed'} onChange={event => onUpdate(row, { outcome: event.target.value })}>{['Pending','Converted','Not converted'].map(outcome => <option key={outcome}>{outcome}</option>)}</select></label></div>
+                    <div className="mint-controls">
+                      <OutcomeField row={row} onSave={onUpdate}/>
+                      <FeedbackForm row={row} onSave={onFeedbackSave}/>
+                    </div>
                   </div>
                   <section className="mint-notes"><Icon name="note"/><div><h5>Coordination notes from admin</h5><p>{row.notes || 'No coordination notes added.'}</p></div></section>
                 </article>)}</div>
@@ -174,6 +252,14 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
       <form method="dialog" className="mint-account">
         <button type="button" className="mint-button" onClick={() => { notifications.current.close(); navigate('Appointments'); }}>View Appointments</button>
         <button className="mint-button">Close</button>
+      </form>
+    </dialog>
+    <dialog className="mint-dialog" ref={signOutDialog} aria-labelledby="mint-sign-out-title">
+      <h2 id="mint-sign-out-title">Sign out?</h2>
+      <p>You’ll need to sign in again to access your doctor workspace.</p>
+      <form method="dialog" className="mint-account">
+        <button className="mint-button" autoFocus>Cancel</button>
+        <button className="mint-button solid" type="button" onClick={() => { signOutDialog.current.close(); onSignOut(); }}>Sign Out</button>
       </form>
     </dialog>
   </div>;

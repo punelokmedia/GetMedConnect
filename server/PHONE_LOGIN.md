@@ -1,14 +1,10 @@
-# Firebase doctor phone login
+﻿# Doctor phone login with Twilio Verify
 
-The doctor portal supports email/password and Firebase SMS verification. No separate SMS bearer token is used or stored. The existing Firebase web configuration and server Admin credentials must belong to the same project.
+The doctor portal uses Twilio Verify to send and check four-digit SMS codes. After approval, the server issues a Firebase custom sign-in token for the existing doctor account. The Firebase web configuration and server Admin credentials must belong to the same project.
 
-1. In Firebase Console, open Authentication > Sign-in method and enable Phone.
-2. Add the deployed doctor website hostname under Authentication > Settings > Authorized domains. For local testing, authorize localhost as appropriate.
-3. Configure the Firebase SMS region policy to allow the countries served, and ensure the project has the billing and SMS quota required by Firebase. See the [official phone authentication setup](https://firebase.google.com/docs/auth/web/phone-auth).
-4. Register each doctor's unique mobile number. Indian ten-digit mobile numbers are normalized to +91; other numbers need an explicit country code.
-5. Newly created doctor logins link the saved phone to the same Firebase UID. For existing doctor accounts, use **Link registered phone** in the admin Doctor login access table. Use this again after changing the registered phone. Firebase rejects a number already linked to a different user; resolve that association in Firebase rather than creating duplicate doctor accounts.
-6. Deploy the updated server, admin and doctor frontends. Test with Firebase's configured fictional phone numbers before a real SMS test.
+1. Create a dedicated Twilio Verify service for GetMedConnect doctor login. Set the code length to 4 and use Twilio-generated codes. The server checks this setting before sending a code. [Twilio Verify service settings](https://www.twilio.com/docs/verify/api/service)
+2. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID` in the server environment. For local development, put them in `server/.env`. Set the same variable names on the deployed API. Keep these values server-side.
+3. Register the doctor’s mobile number and select **Create login**. Use **Link registered phone** for existing accounts after adding or changing the number. Indian ten-digit mobile numbers are normalized to +91. Enter an explicit country code for other numbers.
+4. Deploy the API and doctor frontend together. Sign in using **Phone Verification** with an enabled test doctor and confirm that the SMS arrives with four digits. If Firebase’s native Phone provider is no longer used anywhere in the project, disable it in Firebase Console.
 
-The doctor enters their number, completes reCAPTCHA, receives a six-digit SMS code and confirms it. Firebase sends the SMS directly. Only an enabled linked doctor account is authorized by the API. Phone sessions must match the current registered doctor phone; an unlinked Firebase phone user cannot access doctor records. Existing temporary-password replacement requirements remain in effect. Linking a phone revokes existing refresh tokens.
-
-Never put service-account credentials or private tokens into VITE_ variables. A token pasted into chat is not required for this implementation; if it is a private credential, revoke it with its issuer.
+Email and password sign-in remains available. The API checks the enabled doctor account and the current registered number for SMS sign-ins. Existing temporary-password change requirements apply.

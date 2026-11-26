@@ -8,10 +8,10 @@ import { createAdminRouter } from './admin.js';
 // import { createWhatsAppNotifier } from './whatsapp.js';
 import { createPool, createPostgresStore } from './database.js';
 import { createLiveService } from './realtime.js';
-import { createPublicDoctorsRouter } from './public-doctors.js';
 import { getDoctorAuth } from './firebase-admin.js';
 import { createDoctorAccountStore } from './doctor-account-store.js';
 import { createDoctorAccountService, createDoctorPortalRouter } from './doctor-accounts.js';
+import { createTwilioVerify } from './twilio-verify.js';
 
 import { createDoctorProfileStore } from './doctor-profiles.js';
 
@@ -35,9 +35,8 @@ async function notifyDoctorAppointment({ appointment }) {
   return notifyAppointment({ event: 'status', appointment, patient: data.leads.find(row => row.id === appointment.leadId), doctor: data.doctors.find(row => row.id === appointment.doctorId) });
 }
 */
-app.use('/api/doctors', createPublicDoctorsRouter({ store, profiles }));
 app.use('/api/doctor', express.json({ limit: '400kb' }), createDoctorPortalRouter({
-  accounts, auth, profiles, notifyEmail,
+  accounts, auth, profiles, notifyEmail, smsVerify: createTwilioVerify(),
   // notifyAppointment: notifyDoctorAppointment,
 }));
 app.use('/api/admin', express.json({ limit: '400kb' }), createAdminRouter({

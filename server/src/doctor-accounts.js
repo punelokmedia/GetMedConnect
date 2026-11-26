@@ -18,6 +18,21 @@ export function createDoctorAccountService({ accounts, auth, notifyEmail = null 
   async function requireAccount(id) { ready(); const account = await accounts.getByDoctor(id); if (!account) throw fail(404, 'Create a doctor login first.'); return account; }
   return {
     async list() { if (!accounts) return []; return (await accounts.list()).map(accountView); },
+    async deleteFirebaseLogin(id, client) {
+      if (!accounts) return;
+      // Serialize against a new doctor-account link, which references this doctor.
+      if (client) await client.query('SELECT id FROM gmc.doctors WHERE id = $1 FOR UPDATE', [id]);
+      const account = await accounts.getByDoctor(id, client);
+      if (!account) return;
+      ready();
+      try {
+        await auth.deleteUser(account.firebaseUid);
+      } catch (error) {
+        if (error.code !== 'auth/user-not-found') {
+          throw fail(503, 'Firebase could not delete the linked doctor login. Retry the deletion or check Firebase Admin permissions.');
+        }
+      }
+    },
     async create(id) {
       ready();
       const doctor = await accounts.doctor(id);
@@ -87,10 +102,62 @@ export function doctorAccountAdminRouter(service) {
   return router;
 }
 
-export function createDoctorPortalRouter({ accounts, auth, profiles = null, notifyEmail = null, notifyAppointment = null }) {
+export function createDoctorPortalRouter({ accounts, auth, profiles = null, notifyEmail = null, notifyAppointment = null, smsVerify = null }) {
   const router = express.Router();
   router.use(rateLimit({ windowMs: 60000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false }));
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  const phoneInput = z.string().trim().max(32).transform((value, ctx) => {
+    try { return `+${normalizeWhatsAppPhone(value)}`; }
+    catch { ctx.addIssue({ code: 'custom', message: 'Invalid phone number' }); return z.NEVER; }
+  });
+  const otpLimit = rateLimit({ windowMs: 60000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many attempts. Please try again later.' } });
+  async function findPhoneAccount(phone) {
+    let user;
+    try { user = await auth.getUserByPhoneNumber(phone); }
+    catch (error) { if (error.code === 'auth/user-not-found') return null; throw error; }
+    if (user.disabled) return null;
+    const account = await accounts.getByUid(user.uid);
+    if (!account?.loginEnabled) return null;
+    const doctor = await accounts.doctor(account.doctorId);
+    return registeredPhone(doctor) === phone ? account : null;
+  }
+  function registeredPhone(doctor) {
+    try { return `+${normalizeWhatsAppPhone(doctor?.phone)}`; }
+    catch { return null; }
+  }
+  router.post('/phone/start', otpLimit, async (req, res) => {
+    const parsed = z.object({ phone: phoneInput }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Enter a valid phone number with country code.' });
+    if (!accounts || !auth || !smsVerify) return res.status(503).json({ error: 'SMS verification is unavailable. Contact your administrator.' });
+    try {
+      if (await findPhoneAccount(parsed.data.phone)) await smsVerify.send(parsed.data.phone);
+      return res.status(202).json({ success: true });
+    } catch (error) {
+      if (error.status === 429) return res.status(429).json({ error: 'Too many SMS requests. Please try again later.' });
+      return res.status(503).json({ error: 'SMS verification is unavailable. Please try again later.' });
+    }
+  });
+  router.post('/phone/check', otpLimit, async (req, res) => {
+    const parsed = z.object({ phone: phoneInput, code: z.string().regex(/^\d{4}$/) }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Enter a valid phone number and four-digit code.' });
+    if (!accounts || !auth || !smsVerify) return res.status(503).json({ error: 'SMS verification is unavailable. Contact your administrator.' });
+    const { phone, code } = parsed.data;
+    const invalid = () => res.status(401).json({ error: 'The verification code is incorrect or expired.' });
+    try {
+      const account = await findPhoneAccount(phone);
+      if (!account || !await smsVerify.check(phone, code)) return invalid();
+      const current = await findPhoneAccount(phone);
+      if (current?.firebaseUid !== account.firebaseUid || String(current.credentialsIssuedAt) !== String(account.credentialsIssuedAt)) return invalid();
+      const token = await auth.createCustomToken(account.firebaseUid, {
+        doctor_sms_phone: phone,
+        doctor_sms_credentials_at: new Date(account.credentialsIssuedAt).getTime(),
+      });
+      return res.json({ token });
+    } catch (error) {
+      if (error.status === 429) return res.status(429).json({ error: 'Too many attempts. Please try again later.' });
+      return res.status(503).json({ error: 'SMS verification is unavailable. Please try again later.' });
+    }
+  });
   router.use(async (req, res, next) => {
     if (!accounts || !auth) return res.status(503).json({ error: 'Doctor login is not configured on the server.' });
     const token = req.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
@@ -100,11 +167,14 @@ export function createDoctorPortalRouter({ accounts, auth, profiles = null, noti
     catch { return res.status(401).json({ error: 'Your session expired or access was disabled. Sign in again.' }); }
     const account = await accounts.getByUid(identity.uid);
     if (!account?.loginEnabled) return res.status(403).json({ error: 'No enabled doctor account is linked to this login. Contact your administrator.' });
-    if (identity.firebase?.sign_in_provider === 'phone') {
+    const provider = identity.firebase?.sign_in_provider;
+    if (provider === 'phone' && smsVerify) return res.status(401).json({ error: 'Sign in again with SMS verification.' });
+    if (provider === 'phone' || provider === 'custom') {
       const doctor = await accounts.doctor(account.doctorId);
-      let registeredPhone;
-      try { registeredPhone = `+${normalizeWhatsAppPhone(doctor?.phone)}`; } catch { /* Deny invalid or missing registered numbers. */ }
-      if (!registeredPhone || registeredPhone !== identity.phone_number) return res.status(403).json({ error: 'Your phone login is not linked to your registered doctor number. Contact your administrator.' });
+      const phone = registeredPhone(doctor);
+      const verifiedPhone = provider === 'custom' ? identity.doctor_sms_phone : identity.phone_number;
+      if (!phone || phone !== verifiedPhone) return res.status(403).json({ error: 'Your phone login is not linked to your registered doctor number. Contact your administrator.' });
+      if (provider === 'custom' && identity.doctor_sms_credentials_at !== new Date(account.credentialsIssuedAt).getTime()) return res.status(401).json({ error: 'Your credentials changed. Sign in again.' });
     }
     if (!identity.auth_time || identity.auth_time * 1000 < new Date(account.credentialsIssuedAt).getTime()) return res.status(401).json({ error: 'Your credentials changed. Wait a moment and sign in again.' });
     req.doctorAccount = account;
@@ -139,7 +209,27 @@ export function createDoctorPortalRouter({ accounts, auth, profiles = null, noti
     } catch (error) { profileFailure(error, res); }
   });
   router.get('/appointments', async (req, res) => res.json({ appointments: await accounts.appointments(req.doctorAccount.doctorId) }));
+  router.put('/appointments/:id/feedback', async (req, res) => {
+    const parsed = z.object({ feedback: z.string().trim().min(1).max(1000) }).strict().safeParse(req.body);
+    if (!idSchema.safeParse(req.params.id).success || !parsed.success) {
+      return res.status(400).json({ error: 'Enter feedback of up to 1,000 characters.' });
+    }
+    const saved = await accounts.saveFeedback(req.doctorAccount.doctorId, req.params.id, parsed.data.feedback);
+    if (!saved) return res.status(404).json({ error: 'Appointment not found.' });
+    return res.json(saved);
+  });
   router.patch('/appointments/:id', async (req, res) => {
+    const outcomeChange = z.object({ outcome: z.enum(['Pending', 'Converted']) }).strict().safeParse(req.body);
+    if (idSchema.safeParse(req.params.id).success && outcomeChange.success) {
+      try {
+        const appointment = await accounts.updateOutcome(req.doctorAccount.doctorId, req.params.id, outcomeChange.data.outcome);
+        if (!appointment) return res.status(404).json({ error: 'Appointment not found.' });
+        return res.json({ appointment });
+      } catch (error) {
+        if (error.code === '23514') return res.status(409).json({ error: 'Complete the appointment before recording conversion.' });
+        throw error;
+      }
+    }
     const parsed = z.object({ status: z.enum(['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No-show']), outcome: z.enum(['Pending', 'Converted', 'Not converted']) }).strict().safeParse(req.body);
     if (!idSchema.safeParse(req.params.id).success || !parsed.success || (parsed.data.outcome !== 'Pending' && parsed.data.status !== 'Completed')) return res.status(400).json({ error: 'Check appointment status and conversion.' });
     const previous = (await accounts.appointments(req.doctorAccount.doctorId)).find(row => row.id === req.params.id);

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import './style.css';
 import './patient.css';
-import { DoctorsPage, SiteHeader } from './doctors.jsx';
+import { SiteHeader } from './doctors.jsx';
 
 const specialties = ['Fertility', 'Hair Care', 'Skin & Dermatology', 'Women’s Health', 'Dental Care', 'Diagnostics'];
 const icons = { person:'person', clinic:'apartment', search:'search', book:'import_contacts', link:'link_2', shield:'verified_user', people:'groups', heart:'favorite', growth:'monitoring', settings:'settings', list:'event_note', location:'location_on', mail:'mail' };
@@ -200,4 +200,8 @@ function App() {
 </div></dialog>
  </div>;
 }
-createRoot(document.getElementById('root')).render(/^\/doctors(?:\/|$)/.test(window.location.pathname) ? <DoctorsPage/> : <App/>);
+if (/^\/doctors(?:\/|$)/.test(window.location.pathname)) {
+  window.location.replace('/');
+} else {
+  createRoot(document.getElementById('root')).render(<App/>);
+}

@@ -1,10 +1,11 @@
 body:has(.mint-workspace) { background: #fdfdfd; }
-#root:has(.mint-workspace) { display: block; padding: 0; }
+#root:has(.mint-workspace) { display: block; place-items: normal; padding: 0; }
 .mint-workspace {
   --mint: #013228;
   --ink: #344054;
   --cream-card: #fff2e2;
   --blue-card: #e8f2f5;
+  width: 100%;
   min-height: 100vh;
   background: #fdfdfd;
   color: var(--mint);
@@ -53,6 +54,7 @@ body:has(.mint-workspace) { background: #fdfdfd; }
 .mint-button:hover { background: #edf6f3; }
 .mint-button:disabled { opacity: .6; cursor: default; }
 .mint-button.solid { color: #fff; background: var(--mint); }
+.mint-button.solid:not(:disabled):hover { filter: brightness(1.15); }
 .mint-bell { position: relative; width: 44px; padding: 0; }
 .mint-bell svg { width: 20px; height: 20px; }
 .mint-bell span { position: absolute; top: 7px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: #faa805; }
@@ -125,7 +127,7 @@ body:has(.mint-workspace) { background: #fdfdfd; }
 .mint-main > .mint-account { margin-top: 24px; }
 .mint-workspace :is(button, select, a):focus-visible { outline: 3px solid #e7a624; outline-offset: 3px; }
 
-.mint-appointments { display: grid; gap: 20px; }
+.mint-appointments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .mint-appointment { padding: 16px; border: 1px solid #e0ece8; border-radius: 16px; background: white; }
 .mint-patient-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin: 0 6px 26px; }
 .mint-patient-heading .mint-eyebrow { color: #24434c; margin-bottom: 12px; }
@@ -144,10 +146,15 @@ body:has(.mint-workspace) { background: #fdfdfd; }
 .mint-details dt { font-size: 11px; color: #526175; margin: 0 0 5px; }
 .mint-details dd { font-size: 13px; margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .mint-details a { color: var(--mint); text-decoration: underline; text-underline-offset: 3px; font-size: 15px; }
-.mint-controls { border-top: 1px solid #e5efeb; padding: 12px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.mint-controls { border-top: 1px solid #e5efeb; padding-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 15px; }
 .mint-controls label { display: grid; gap: 7px; font-size: 11px; color: #405269; }
-.mint-controls select { width: 100%; min-height: 36px; border: 1px solid #cedddc; border-radius: 9px; padding: 7px; background: #fff; font: inherit; font-size: 12px; color: #11252a; }
-.mint-controls select:disabled { opacity: .6; }
+.mint-controls select, .mint-feedback textarea, .profile-field :where(input, select, textarea) { box-sizing: border-box; width: 100%; border: 1px solid #cedddc; border-radius: 9px; padding: 7px; background: #fff; font: inherit; font-size: 12px; color: #11252a; }
+.mint-controls select { height: 40px; cursor: pointer; }
+.mint-controls select:disabled { opacity: .6; cursor: default; }
+.mint-outcome, .mint-feedback { display: grid; gap: 7px; min-width: 0; font-size: 12px; }
+.mint-outcome button, .mint-feedback button { justify-self: start; }
+.mint-feedback textarea { resize: vertical; }
+.mint-control-error { color: #963e32; }
 .mint-notes { display: flex; align-items: flex-start; gap: 18px; padding: 17px; border-radius: 14px; background: linear-gradient(110deg, #e9f8f3, #e1f2ed); }
 .mint-notes > svg { color: var(--mint); margin-top: 3px; }
 .mint-notes h5 { margin: 0 0 7px; color: #005640; font-size: 14px; }
@@ -176,7 +183,6 @@ body:has(.mint-workspace) { background: #fdfdfd; }
   .mint-sidebar nav button { white-space: nowrap; padding: 8px 10px; font-size: 13px; }
   .mint-help { margin: 6px 0 0; align-self: flex-start; font-size: 13px; min-height: 36px; }
   .mint-main { padding-top: 28px; }
-  .mint-main .profile-editor { margin-top: 0; }
   .mint-header { align-items: flex-start; flex-wrap: wrap; padding-bottom: 20px; margin-bottom: 20px; }
   .mint-stats { gap: 8px; margin-bottom: 20px; }
   .mint-stat { flex-direction: column; min-height: 118px; padding: 10px; border-radius: 15px; }
@@ -196,7 +202,7 @@ body:has(.mint-workspace) { background: #fdfdfd; }
 }
 @media (max-width: 400px) {
   .mint-quick button { grid-template-columns: 1fr; }
-  .mint-details, .mint-controls { grid-template-columns: 1fr; }
+  .mint-details, .mint-controls { grid-template-columns: minmax(0, 1fr); }
   .mint-patient-heading { flex-wrap: wrap; }
 }
 .mint-footer-logo { width: min(250px, 100%); padding: 4px 12px; border-radius: 10px; background: #fff; }
