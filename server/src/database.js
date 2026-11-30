@@ -12,7 +12,7 @@ export function createPool(connectionString = process.env.DATABASE_URL) {
 }
 
 export const columns = {
-  leads: ['id', 'name', 'phone', 'specialty', 'city', 'source', 'status', 'feedback', 'createdAt', 'updatedAt'],
+  leads: ['id', 'name', 'phone', 'specialty', 'city', 'source', 'status', 'feedback', 'followUpAt', 'sheetValues', 'createdAt', 'updatedAt'],
   doctors: ['id', 'name', 'email', 'phone', 'specialty', 'city', 'registrationNumber', 'status', 'createdAt', 'updatedAt'],
   appointments: ['id', 'leadId', 'doctorId', 'scheduledAt', 'status', 'outcome', 'notes', 'createdAt', 'updatedAt'],
 };
@@ -37,6 +37,32 @@ async function readRecords(client) {
 // Only changed rows are written. This starter serializes coordination changes with one advisory lock.
 export function createPostgresStore(pool) {
   return {
+    async readLeadSheetColumns() {
+      const { rows } = await pool.query('SELECT id FROM gmc.lead_sheet_columns ORDER BY id');
+      return rows.map(row => row.id);
+    },
+    async addLeadSheetColumns(count) {
+      await pool.query(`
+        INSERT INTO gmc.lead_sheet_columns (id) OVERRIDING SYSTEM VALUE
+        SELECT nextval(pg_get_serial_sequence('gmc.lead_sheet_columns', 'id'))
+        FROM generate_series(1, $1::integer)
+      `, [count]);
+    },
+    async readLeadSheetColors() {
+      const { rows } = await pool.query('SELECT target, color FROM gmc.lead_sheet_colors');
+      return Object.fromEntries(rows.map(row => [row.target, row.color]));
+    },
+    async saveLeadSheetColors(colors) {
+      await pool.query(`
+        WITH changes AS (SELECT * FROM jsonb_each_text($1::jsonb)),
+        cleared AS (
+          DELETE FROM gmc.lead_sheet_colors WHERE target IN (SELECT key FROM changes WHERE value IS NULL)
+        )
+        INSERT INTO gmc.lead_sheet_colors (target, color)
+        SELECT key, value FROM changes WHERE value IS NOT NULL
+        ON CONFLICT (target) DO UPDATE SET color = EXCLUDED.color
+      `, [JSON.stringify(colors)]);
+    },
     async findPublicDoctors({ q, city, specialty, page }) {
       const literal = value => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
       const result = await pool.query(`SELECT ${publicColumns} FROM gmc.doctors WHERE status = 'Active' AND (name ILIKE $1 OR specialty ILIKE $1 OR city ILIKE $1) AND city ILIKE $2 AND specialty ILIKE $3 ORDER BY name, id LIMIT 13 OFFSET $4`, [literal(q), literal(city), literal(specialty), (page - 1) * 12]);
@@ -78,7 +104,7 @@ export function createPostgresStore(pool) {
           for (const row of data[collection]) {
             if (previous.get(row.id) === JSON.stringify(row)) continue;
             const names = keys.map(sqlName);
-            await client.query(`INSERT INTO gmc.${collection} (${names.join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}) ON CONFLICT (id) DO UPDATE SET ${names.filter(name => name !== 'id').map(name => `${name} = EXCLUDED.${name}`).join(', ')}`, keys.map(key => row[key]));
+            await client.query(`INSERT INTO gmc.${collection} (${names.join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}) ON CONFLICT (id) DO UPDATE SET ${names.filter(name => name !== 'id').map(name => `${name} = EXCLUDED.${name}`).join(', ')}`, keys.map(key => key === 'sheetValues' ? row[key] ?? {} : row[key]));
           }
         }
         await client.query('COMMIT');

@@ -53,6 +53,17 @@ test('admin access, doctor assignment, and completed appointment conversions', a
     assert.equal(notifications[1].event, 'status');
     assert.equal(notifications[1].appointment.status, 'Completed');
     const editedLead = await request('/leads/' + lead.data.id, { name: 'Updated Patient', source: 'Referral' }, 'PATCH');
+    const followUpAt = '2027-01-20T09:00:00.000Z';
+    assert.equal((await request('/lead-sheet/rows', [{ id: lead.data.id, changes: { feedback: 'Call in the morning', followUpAt } }], 'PATCH')).status, 200);
+    const sheetLead = (await request('/records', undefined, 'GET')).data.leads.find(row => row.id === lead.data.id);
+    assert.equal(sheetLead.source, 'Referral');
+    assert.equal(sheetLead.feedback, 'Call in the morning');
+    assert.equal(sheetLead.followUpAt, followUpAt);
+    assert.equal((await request('/lead-sheet/rows', [
+      { id: lead.data.id, changes: { source: 'Bulk edit' } },
+      { id: '00000000-0000-4000-8000-000000000000', changes: { source: 'Missing row' } },
+    ], 'PATCH')).status, 404);
+    assert.equal((await request('/records', undefined, 'GET')).data.leads.find(row => row.id === lead.data.id).source, 'Referral');
     assert.equal(editedLead.data.name, 'Updated Patient');
     assert.equal(editedLead.data.phone, '9876543210');
     const editedDoctor = await request('/doctors/' + doctor.data.id, { city: 'Mumbai', email: 'updated@example.com' }, 'PATCH');
@@ -64,11 +75,26 @@ test('admin access, doctor assignment, and completed appointment conversions', a
     assert.equal((await fetch(base + '/doctors/' + doctor.data.id, { method: 'DELETE' })).status, 401);
     const restored = await createAdminStore(join(directory, 'records.json')).read();
     assert.equal(restored.appointments[0].outcome, 'Converted');
+    assert.equal((await request('/lead-sheet/rows', { count: 1 })).status, 201);
+    const unbooked = (await store.read()).leads.find(row => row.name === '');
+    assert.equal((await request('/lead-sheet/rows', { ids: [lead.data.id, unbooked.id] }, 'DELETE')).status, 409);
+    assert.ok((await store.read()).leads.some(row => row.id === unbooked.id));
+    assert.equal((await request('/lead-sheet/rows', { ids: [unbooked.id] }, 'DELETE')).status, 200);
     assert.equal((await request('/records', undefined, 'GET')).data.doctors.length, 1);
     assert.equal((await request('/appointments/' + appointment.data.id, undefined, 'DELETE')).status, 200);
-    assert.equal((await request('/doctors/' + doctor.data.id, undefined, 'DELETE')).status, 200);
     assert.equal((await request('/leads/' + lead.data.id, undefined, 'DELETE')).status, 200);
     assert.equal((await request('/leads/' + lead.data.id, undefined, 'DELETE')).status, 404);
+    assert.equal((await request('/lead-sheet/rows', { count: 2 })).status, 201);
+    const blanks = (await request('/records', undefined, 'GET')).data.leads;
+    assert.equal(blanks.length, 2);
+    assert.ok(blanks.every(row => row.name === '' && row.phone === ''));
+    assert.equal((await request('/appointments', { ...booking, leadId: blanks[0].id })).status, 400);
+    assert.equal((await request('/doctors/' + doctor.data.id, undefined, 'DELETE')).status, 200);
+    assert.equal((await request('/lead-sheet/rows', [{ id: blanks[0].id, changes: { name: 'Draft lead', sheetValues: { extra1: 'Call back' } } }], 'PATCH')).status, 200);
+    assert.deepEqual((await store.read()).leads[0].sheetValues, { extra1: 'Call back' });
+    const bulkDelete = await request('/lead-sheet/rows', { ids: blanks.map(row => row.id) }, 'DELETE');
+    assert.equal(bulkDelete.status, 200);
+    assert.equal(bulkDelete.data.deleted, 2);
     assert.deepEqual(await createAdminStore(join(directory, 'records.json')).read(), { leads: [], doctors: [], appointments: [] });
   } finally {
     await new Promise(resolve => server.close(resolve));
