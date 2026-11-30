@@ -43,6 +43,7 @@
   letter-spacing: -.045em;
 }
 .access-title-art { margin: 0 auto; height: auto; }
+.access-title-text { display: none; }
 .access-heading p { max-width: 345px; margin: 2px auto 0; color: var(--access-ink); line-height: 1.3; }
 .access-heading h1:not(:has(img)) + p { margin-top: 16px; }
 
@@ -139,6 +140,7 @@
 .access-footer h2 { margin: 0 0 15px; font-size: .9rem; }
 .access-footer a, .access-footer-contact { display: block; margin-bottom: 9px; font-size: .8rem; }
 .access-footer-contact .access-icon { width: 15px; height: 15px; margin-right: 5px; color: #ffa600; }
+.access-contact-mobile-icon { display: none; }
 .access-copyright { max-width: 1198px; margin: 38px auto 0; padding-top: 24px; border-top: 1px solid #ffffff20; color: #a4cec4; font-size: .8rem; }
 .access-support { width: min(calc(100% - 40px), 420px); padding: 26px; border: 0; border-radius: 20px; color: var(--access-green); }
 .access-support::backdrop { background: #031e19b8; }
@@ -162,4 +164,86 @@
   .access-banner { display: block; padding: 24px 20px 160px; }
   .access-banner-copy { width: 100%; }
   .access-banner-doctor { width: 145px; right: 12px; }
+
+  .doctor-sign-in { --access-green: #013228; }
+  .doctor-sign-in .access-hero {
+    min-height: 1002px;
+    align-content: start;
+    gap: 39px;
+    padding: 73px 16px 45px;
+    border-radius: 0 0 50px 50px;
+    background: var(--access-green);
+  }
+  .doctor-sign-in .access-card {
+    min-width: 0;
+    min-height: 580px;
+    padding: 14px clamp(16px, 6.11vw, 24px) 26px;
+    border-radius: 32px;
+    background: white;
+    box-shadow: 0 20px 42px #0003;
+  }
+  .doctor-sign-in .access-heading { margin-bottom: 25px; }
+  .doctor-sign-in .access-emblem { width: 83px; height: 83px; }
+  .doctor-sign-in .access-title-art { display: none; }
+  .doctor-sign-in .access-title-text { display: inline; }
+  .doctor-sign-in .access-heading h1 {
+    padding-top: 4px;
+    font-size: 24px;
+    letter-spacing: -.035em;
+  }
+  .doctor-sign-in .access-heading h1::after {
+    content: '';
+    display: block;
+    width: 64px;
+    height: 4px;
+    margin: 9px auto 0;
+    border-radius: 2px;
+    background: #f59e0b;
+  }
+  .doctor-sign-in .access-heading p { margin: 10px auto 0; font-size: .75rem; }
+  .doctor-sign-in .access-methods { gap: 3px; margin-bottom: 20px; padding: 3px; border-radius: 16px; }
+  .doctor-sign-in .access-methods button { min-width: 0; min-height: 38px; font-size: .75rem; }
+  .doctor-sign-in .login-form { gap: 17px; }
+  .doctor-sign-in .access-card .field { min-width: 0; gap: 7px; }
+  .doctor-sign-in .access-card .field > :is(label, span:first-child) { font-size: .75rem; }
+  .doctor-sign-in .access-card .field input { min-height: 42px; border-radius: 12px; font-size: 1rem; }
+  .doctor-sign-in .access-card input::placeholder { font-size: .8rem; }
+  .doctor-sign-in .access-input > .access-icon { left: 13px; top: 50%; transform: translateY(-50%); }
+  .doctor-sign-in .access-input > input { padding-left: 39px; }
+  .doctor-sign-in .access-login-options :is(.checkbox-row, .access-forgot) { font-size: .75rem; }
+  .doctor-sign-in .access-login-options input { width: 18px; height: 18px; }
+  .doctor-sign-in .primary-button { min-height: 44px; font-size: .875rem; }
+  .doctor-sign-in .access-submit { margin-top: 4px; }
+  .doctor-sign-in .access-help { margin-top: 17px; padding-top: 13px; font-size: .7rem; }
+
+  .doctor-sign-in .access-banner {
+    min-height: 265px;
+    overflow: hidden;
+    padding: 29px clamp(18px, 6.11vw, 24px);
+    border-radius: 22px;
+    background: #003c2f url('/login/mobile-banner.svg') center / 100% 100% no-repeat;
+    box-shadow: 0 2px 4px #0004;
+  }
+  .doctor-sign-in .access-banner-copy { width: 67%; }
+  .doctor-sign-in .access-banner h2 { font-size: clamp(24px, 7.6vw, 32px); }
+  .doctor-sign-in .access-banner p {
+    max-width: 175px;
+    margin-top: 6px;
+    color: white;
+    font-size: .6875rem;
+    font-weight: 500;
+  }
+  .doctor-sign-in .access-banner-doctor { right: -7px; width: min(53%, 191px); }
+  .doctor-sign-in .access-footer { margin: 45px 0 50px; padding: 45px 24px 46px; border-top: 1px solid #064e3b; }
+  .doctor-sign-in .access-footer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+  .doctor-sign-in .access-footer-brand,
+  .doctor-sign-in .access-footer-grid > :last-child { grid-column: 1 / -1; }
+  .doctor-sign-in .access-footer-brand { max-width: none; padding-bottom: 20px; border-bottom: 1px solid #ffffff60; }
+  .doctor-sign-in .access-footer-brand > img { width: 170px; height: auto; }
+  .doctor-sign-in .access-footer-brand > p { margin-top: 12px; }
+  .doctor-sign-in .access-footer-grid > :last-child { padding-top: 16px; border-top: 1px solid #ffffff60; }
+  .doctor-sign-in .access-footer-contact { display: inline-flex; align-items: center; gap: 6px; }
+  .doctor-sign-in .access-footer-contact .access-icon { display: none; }
+  .doctor-sign-in .access-contact-mobile-icon { display: block; width: 14px; height: 14px; color: #faa805; }
+  .doctor-sign-in .access-copyright { margin-top: 23px; text-align: center; }
 }

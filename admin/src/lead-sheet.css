@@ -1,0 +1,24 @@
+.lead-sheet { display: grid; gap: 12px; }
+.sheet-tools, .sheet-message { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sheet-message { justify-content: space-between; font-size: .875rem; min-height: 28px; }
+.sheet-tools input, .sheet-tools select { min-width: 0; }
+.sheet-dimension { display: flex; align-items: center; gap: 4px; }
+.sheet-dimension input { width: 64px; }
+.sheet-colors button.sheet-swatch { width: 28px; height: 28px; padding: 0; border: 1px solid #98a2b3; border-radius: 6px; }
+.sheet-colors input[type="color"] { width: 38px; height: 32px; padding: 2px; }
+.sheet-scroll { overflow: auto; max-height: 65vh; border: 1px solid #dce3e9; border-radius: 8px; }
+.sheet-scroll table { table-layout: fixed; width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
+.sheet-scroll th, .sheet-scroll td { padding: 6px 8px; border-right: 1px solid #dce3e9; border-bottom: 1px solid #dce3e9; }
+.sheet-scroll thead th { position: sticky; top: 0; z-index: 2; background: #eef2f7; white-space: nowrap; }
+.sheet-scroll tbody th { position: sticky; left: 0; z-index: 1; background: #eef2f7; }
+.sheet-scroll .sheet-row-header { padding: 0; user-select: none; }
+.sheet-scroll .sheet-row-header .sheet-heading { display: block; width: 100%; cursor: pointer; }
+.sheet-scroll .sheet-row-header .sheet-heading[aria-pressed="true"] { background: #dbe6f5; color: #194486; }
+.sheet-scroll thead th:first-child { left: 0; z-index: 3; }
+.sheet-scroll td { min-height: 32px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: none; cursor: cell; }
+.sheet-scroll td.sheet-selected { box-shadow: inset 0 0 0 2px #2e65c3; }
+.sheet-scroll td:focus-visible { outline: 2px solid #2e65c3; outline-offset: -2px; }
+.sheet-scroll input, .sheet-scroll select, .sheet-scroll textarea { width: 100%; box-sizing: border-box; }
+.sheet-scroll .sheet-heading, .sheet-scroll .sheet-sort { background: transparent; color: #23344a; padding: 3px; font: inherit; }
+.sheet-scroll .sheet-heading:hover, .sheet-scroll .sheet-sort:hover { background: #dbe6f5; }
+.sheet-resize { position: absolute; top: 0; right: 0; bottom: 0; width: 7px; cursor: col-resize; touch-action: none; }

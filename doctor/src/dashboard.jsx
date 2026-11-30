@@ -22,6 +22,8 @@ const paths = {
   help: 'M12 17h.01M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4m10-2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
   clinic: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm6 5v4m-2-2h4m-2 9v4',
   chart: 'M5 21V12m7 9V7m7 14V3',
+  menu: 'M3 6h18M3 12h18M3 18h18',
+  close: 'm6 6 12 12M18 6 6 18',
 };
 export function Icon({ name, ...props }) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}><path d={paths[name] || paths.user}/></svg>; }
 
@@ -41,6 +43,19 @@ const publicLinks = [
   ['For Clinics', '/#clinics'], ['About Us', '/#about'], ['FAQs', '/#faqs'],
 ];
 const specialties = ['Fertility', 'Hair Care', 'Skin & Dermatology', "Women's Health", 'Dental Care', 'Diagnostics'];
+
+function WorkspaceNavigation({ page, navigate, onHelp }) {
+  return <>
+    <p className="mint-eyebrow">Doctor workspace</p>
+    <nav aria-label="Doctor workspace">
+      {nav.map(([label, icon]) => <button key={label} className={page === label ? 'active' : ''} aria-current={page === label ? 'page' : undefined} onClick={() => navigate(label)}>
+        {icon === 'chart' && page !== label ? <DashboardAsset name="outcomes"/> : <Icon name={icon}/>}
+        {label}
+      </button>)}
+    </nav>
+    <button className="mint-help" onClick={onHelp}><Icon name="help"/>Help &amp; Support</button>
+  </>;
+}
 
 function DashboardAsset({ name, ...props }) {
   return <img src={`/dashboard/${name}.svg`} alt="" {...props}/>;
@@ -124,15 +139,32 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
   const [page, setPage] = useState('Dashboard');
   const help = useRef(null);
   const notifications = useRef(null);
+  const mobileMenu = useRef(null);
   const signOutDialog = useRef(null);
   const main = useRef(null);
   const doctor = profile.doctor;
   const completed = appointments.filter(row => row.status === 'Completed');
   const scheduled = appointments.filter(row => ['Scheduled', 'Confirmed'].includes(row.status));
   const isDashboard = page === 'Dashboard';
+  const isAppointments = page === 'Appointments';
+  const isConnections = page === 'Patient Connections';
   const isOutcomes = page === 'Outcomes';
+  const hasMobileCareLayout = isAppointments || isConnections || isOutcomes;
+  const hasRoomierCareLayout = isConnections || isOutcomes;
+  const careDescription = isOutcomes ? 'Review completed consultations and track their outcomes.'
+    : isConnections ? 'View your assigned patients and their consultation details.'
+      : 'Manage your assigned appointments and track consultation outcomes.';
   const rows = isOutcomes ? completed : appointments;
-  const heading = isOutcomes ? 'Consultation Outcomes' : page === 'Patient Connections' ? 'Your Patient Connections' : 'Your Assigned Appointments';
+  const heading = isOutcomes ? 'Consultation Outcomes' : isConnections ? 'Your Patient Connections' : 'Your Assigned Appointments';
+
+  useEffect(() => {
+    const mobileViewport = window.matchMedia('(max-width: 700px)');
+    const closeMenuOnDesktop = event => {
+      if (!event.matches) mobileMenu.current?.close();
+    };
+    mobileViewport.addEventListener('change', closeMenuOnDesktop);
+    return () => mobileViewport.removeEventListener('change', closeMenuOnDesktop);
+  }, []);
 
   function navigate(nextPage) {
     setPage(nextPage);
@@ -140,37 +172,42 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
     main.current.scrollIntoView({ block: 'start' });
   }
 
-  return <div className="mint-workspace">
+  const toolbar = <>
+    <button className="mint-button mint-bell" aria-label="Appointment notifications" onClick={() => notifications.current.showModal()}><Icon name="bell"/>{scheduled.length > 0 && <span/>}</button>
+    <button className="mint-button" onClick={onRefresh} disabled={busy}><Icon name="refresh"/>Refresh</button>
+  </>;
+  const accountActions = <>
+    {profile.account.loginEmail && <button className="mint-button" onClick={onPassword}><Icon name="lock"/>Change Password</button>}
+    <button className="mint-button solid" onClick={() => signOutDialog.current.showModal()}><Icon name="exit"/>Sign Out</button>
+  </>;
+
+  return <div className={`mint-workspace${isDashboard ? ' mint-overview' : ''}${hasMobileCareLayout ? ' mint-care-page' : ''}${hasRoomierCareLayout ? ' mint-care-page-spaced' : ''}${isConnections ? ' mint-connections-page' : ''}`}>
+    <header className="mint-mobile-bar">
+      <button className="mint-button mint-menu-button" aria-label="Open navigation" aria-haspopup="dialog" onClick={() => mobileMenu.current.showModal()}><Icon name="menu"/></button>
+      <img src={brand} alt="GetMedConnect"/>
+      <div className="mint-toolbar">{toolbar}</div>
+    </header>
     <div className="mint-shell">
       <aside className="mint-sidebar">
         <div className="mint-brand"><img src={brand} alt="GetMedConnect"/></div>
-        <p className="mint-eyebrow">Doctor workspace</p>
-        <nav aria-label="Doctor workspace">
-          {nav.map(([label, icon]) => <button key={label} className={page === label ? 'active' : ''} aria-current={page === label ? 'page' : undefined} onClick={() => navigate(label)}>
-            {icon === 'chart' && page !== label ? <DashboardAsset name="outcomes"/> : <Icon name={icon}/>}
-            {label}
-          </button>)}
-        </nav>
-        <button className="mint-help" onClick={() => help.current.showModal()}><Icon name="help"/>Help &amp; Support</button>
+        <WorkspaceNavigation page={page} navigate={navigate} onHelp={() => help.current.showModal()}/>
       </aside>
       <main className="mint-main" ref={main} tabIndex={-1}>
         {page === 'Doctor Profile' ? <>
           <ProfileForm phoneLocked={profile.phoneSession} doctor={doctor} onSave={onProfileSave} onCancel={() => navigate('Dashboard')} Icon={Icon}/>
-          <div className="mint-account">
-            {profile.account.loginEmail && <button className="mint-button" onClick={onPassword}><Icon name="lock"/>Change Password</button>}
-            <button className="mint-button solid" onClick={() => signOutDialog.current.showModal()}><Icon name="exit"/>Sign Out</button>
-          </div>
+          <div className="mint-account">{accountActions}</div>
         </> : <>
+          {hasMobileCareLayout && <header className="mint-care-intro">
+            <h1>{page}</h1>
+            <p>{careDescription}</p>
+          </header>}
           <header className="mint-header">
             <div>
               <p className="mint-greeting">Welcome back,</p>
               <div className="mint-title"><h1>Welcome, {doctor.name}</h1>{doctor.specialty && <span className="mint-specialty">{doctor.specialty}</span>}</div>
               {doctor.city && <p><Icon name="pin"/>{doctor.city}</p>}
             </div>
-            <div className="mint-toolbar">
-              <button className="mint-button mint-bell" aria-label="Appointment notifications" onClick={() => notifications.current.showModal()}><Icon name="bell"/>{scheduled.length > 0 && <span/>}</button>
-              <button className="mint-button" onClick={onRefresh} disabled={busy}><Icon name="refresh"/>Refresh</button>
-            </div>
+            <div className="mint-toolbar">{toolbar}</div>
           </header>
           {error && <div className="notice notice-error" role="alert">{error}</div>}
           <div className="mint-layout">
@@ -197,8 +234,8 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
                 </article>)}</div>
                 {!rows.length && <div className="mint-empty">
                   <DashboardAsset name="empty-calendar" width="74" height="79"/>
-                  <h3>{isOutcomes ? 'No completed consultations yet' : 'No appointments assigned yet'}</h3>
-                  <p>{isOutcomes ? 'Completed consultations will appear here.' : 'Your care team will assign consultations here.'}</p>
+                  <h3>{isOutcomes ? 'No completed consultations yet' : isConnections ? 'No patient connections yet' : 'No appointments assigned yet'}</h3>
+                  <p>{isOutcomes ? 'Completed consultations will appear here.' : isConnections ? 'Patients will appear here when your care team assigns their consultations to you.' : 'Your care team will assign consultations here.'}</p>
                 </div>}
               </section>
               {isDashboard && <section className="mint-panel mint-quick">
@@ -225,6 +262,7 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
               </div>
             </aside>
           </div>
+          {hasMobileCareLayout && <div className="mint-account mint-care-account">{accountActions}</div>}
         </>}
       </main>
     </div>
@@ -238,9 +276,21 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
           </>}
           <div><h2>Support</h2><button className="mint-text-button" onClick={() => help.current.showModal()}><Icon name="mail"/>Contact Us</button></div>
         </div>
-        <p className="mint-copyright">? GetMedConnect. All rights reserved.</p>
+        <p className="mint-copyright">© GetMedConnect. All rights reserved.</p>
       </div>
     </footer>
+    <dialog className="mint-mobile-menu" ref={mobileMenu} aria-label="Doctor workspace navigation" onClick={event => {
+      if (event.target === event.currentTarget) event.currentTarget.close();
+    }}>
+      <div className="mint-sidebar">
+        <div className="mint-brand">
+          <img src={brand} alt="GetMedConnect"/>
+          <form method="dialog"><button className="mint-button mint-menu-button" aria-label="Close navigation"><Icon name="close"/></button></form>
+        </div>
+        <WorkspaceNavigation page={page} navigate={nextPage => { mobileMenu.current.close(); navigate(nextPage); }}
+          onHelp={() => { mobileMenu.current.close(); help.current.showModal(); }}/>
+      </div>
+    </dialog>
     <dialog className="mint-dialog" ref={help} aria-labelledby="mint-help-title">
       <h2 id="mint-help-title">Doctor account support</h2>
       <p>Contact the GetMedConnect administrator who set up your doctor account for help with access, profile details or appointments.</p>

@@ -45,14 +45,18 @@ export function PasswordField({ name, label, autoComplete, placeholder, minLengt
 export function DoctorAccessPage({ title, description, children }) {
   const support = useRef(null);
   const showSupport = () => support.current.showModal();
+  const isSignIn = title === 'Doctor Login';
   return (
-    <div className="doctor-access">
+    <div className={isSignIn ? 'doctor-access doctor-sign-in' : 'doctor-access'}>
       <main className="access-hero">
         <section className="access-card" aria-labelledby="access-title">
           <header className="access-heading">
             <img className="access-emblem" src={`${artwork}/emblem.png`} alt="GetMedConnect" width="116" height="116"/>
-            <h1 id="access-title">{title === 'Doctor Login'
-              ? <img className="access-title-art" src={`${artwork}/title.svg`} alt={title} width="230" height="73"/>
+            <h1 id="access-title">{isSignIn
+              ? <>
+                  <img className="access-title-art" src={`${artwork}/title.svg`} alt={title} width="230" height="73"/>
+                  <span className="access-title-text">{title}</span>
+                </>
               : title}</h1>
             {description && <p>{description}</p>}
           </header>
@@ -63,7 +67,10 @@ export function DoctorAccessPage({ title, description, children }) {
             <h2 id="access-banner-title">Connected care.<br/><em>A clearer day.</em></h2>
             <p>Manage your appointments, patient queries<br className="access-desktop-break"/> and care journey - all in one place.</p>
           </div>
-          <img className="access-banner-doctor" src={`${artwork}/doctor.png`} alt="" width="370" height="424"/>
+          <picture>
+            {isSignIn && <source media="(max-width: 480px)" srcSet={`${artwork}/mobile-doctor.png`}/>}
+            <img className="access-banner-doctor" src={`${artwork}/doctor.png`} alt="" width="370" height="424"/>
+          </picture>
         </section>
       </main>
       <footer className="access-footer">
@@ -84,7 +91,13 @@ export function DoctorAccessPage({ title, description, children }) {
           </>}
           <div>
             <h2>Support</h2>
-            <button className="access-footer-contact" type="button" onClick={showSupport}><LoginIcon name="mail"/> Contact Us</button>
+            <button className="access-footer-contact" type="button" onClick={showSupport}>
+              <LoginIcon name="mail"/>
+              {isSignIn && <svg className="access-contact-mobile-icon" viewBox="46 1524 14 14" fill="none" stroke="currentColor" strokeWidth="1.16667" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M47.75 1528.67 52.3525 1531.73C52.7445 1532 53.2555 1532 53.6475 1531.73L58.25 1528.67M48.9167 1535.08H57.0833C57.7272 1535.08 58.25 1534.56 58.25 1533.92V1528.08C58.25 1527.44 57.7272 1526.92 57.0833 1526.92H48.9167C48.2728 1526.92 47.75 1527.44 47.75 1528.08V1533.92C47.75 1534.56 48.2728 1535.08 48.9167 1535.08Z"/>
+              </svg>}
+              Contact Us
+            </button>
           </div>
         </div>
         <p className="access-copyright">© GetMedConnect. All rights reserved.</p>
@@ -99,7 +112,7 @@ export function DoctorAccessPage({ title, description, children }) {
 }
 
 export function DoctorSignIn({ checking, configured, busy, error, notice, onLogin, onClearError }) {
-  const [phoneLogin, setPhoneLogin] = useState(true);
+  const [phoneLogin, setPhoneLogin] = useState(() => !window.matchMedia('(max-width: 480px)').matches);
   function selectMethod(usePhone) {
     setPhoneLogin(usePhone);
     onClearError();
