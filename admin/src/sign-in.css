@@ -1,0 +1,117 @@
+.admin-sign-in {
+  --sign-in-green: #013228;
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  color: var(--sign-in-green);
+  background: linear-gradient(#f2ffff, #fff);
+}
+
+.admin-sign-in::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: min(57vw, 821px);
+  background: url('/sign-in/workspace.png') center 93% / 116.5% 114% no-repeat;
+}
+
+.admin-sign-in::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: min(16vw, 232px) 0 0;
+  background: linear-gradient(180deg, #0a2e2e00, var(--sign-in-green) min(39vw, 560px));
+}
+
+.admin-sign-in-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 563px);
+  align-items: end;
+  gap: clamp(32px, 5vw, 72px);
+  width: min(100%, 1440px);
+  margin: 0 auto;
+  padding: clamp(132px, 23vw, 331px) clamp(32px, 7vw, 100px) clamp(64px, 12vw, 175px) clamp(32px, 11.25vw, 162px);
+}
+
+.admin-sign-in-intro { color: white; }
+.admin-sign-in-brand { display: block; max-width: 100%; height: auto; background: white; border-radius: 10px; }
+.admin-sign-in-intro p { margin: 12px 0 0; color: white; }
+.admin-sign-in-intro .admin-sign-in-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border: 1px solid #ffffff66;
+  border-radius: 24px;
+  color: #faa805;
+  font-size: 13px;
+  font-weight: 700;
+}
+.admin-sign-in-intro h2 { margin: 20px 0 0; font-size: clamp(36px, 4vw, 58px); line-height: 1.04; letter-spacing: -.045em; }
+.admin-sign-in-intro h2 em { color: #faa805; font-style: normal; }
+.admin-sign-in svg { width: 20px; height: 20px; flex: none; }
+.admin-sign-in-badge svg { width: 16px; height: 16px; }
+
+.admin-sign-in-card {
+  min-width: 0;
+  min-height: 606px;
+  padding: clamp(30px, 3.9vw, 56px);
+  border: 1px solid #e2e8f0;
+  border-radius: 37px;
+  background: white;
+  box-shadow: 0 26px 64px #001d2440;
+}
+.admin-sign-in-kicker { margin: 20px 0 5px; color: #64748b; font-size: 13px; font-weight: 700; }
+.admin-sign-in-card h1 { margin: 0; font-size: clamp(30px, 3vw, 40px); line-height: 1.15; }
+.admin-sign-in-description { margin: 10px 0 30px; color: #475569; }
+.admin-sign-in-card label { margin: 0 0 8px; color: var(--sign-in-green); font-weight: 700; }
+.admin-sign-in-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 16px;
+  min-height: 61px;
+  border: 1px solid #cbd5e1;
+  border-radius: 13px;
+  background: #f1f5f9;
+  color: #334155;
+}
+.admin-sign-in-field:focus-within { outline: 2px solid #16836e; outline-offset: 2px; }
+.admin-sign-in-field input { flex: 1; min-width: 0; padding: 12px 0; border: 0; background: transparent; }
+.admin-sign-in-field input:focus-visible { outline: none; }
+.admin-sign-in-field button { display: grid; place-items: center; width: 46px; min-height: 44px; padding: 0; background: transparent; color: inherit; }
+.admin-sign-in-hint { margin: 10px 0 24px; color: #475569; font-size: 12px; }
+.admin-sign-in-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  border-radius: 14px;
+  background: var(--sign-in-green);
+}
+.admin-sign-in-submit:not(:disabled):hover { background: #075141; }
+.admin-sign-in-caption { display: flex; align-items: center; gap: 12px; margin: 35px 0 0; color: #64748b; font-size: 12px; text-align: center; }
+.admin-sign-in-caption::before,
+.admin-sign-in-caption::after { content: ''; flex: 1; height: 1px; background: #e2e8f0; }
+.admin-sign-in-status {
+  position: relative;
+  top: 32px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: white;
+  color: var(--sign-in-green);
+}
+
+@media (max-width: 850px) {
+  .admin-sign-in::before { height: 340px; background-size: cover; background-position: center; }
+  .admin-sign-in::after { inset-block-start: 50px; background: linear-gradient(180deg, #01322822, var(--sign-in-green) 290px); }
+  .admin-sign-in-layout { grid-template-columns: minmax(0, 563px); justify-content: center; gap: 24px; padding: 48px 18px; }
+  .admin-sign-in-intro .admin-sign-in-brand { display: none; }
+  .admin-sign-in-intro h2 { font-size: clamp(32px, 8vw, 44px); }
+  .admin-sign-in-card { min-height: 0; padding: clamp(20px, 5.5vw, 40px); border-radius: 25px; }
+}

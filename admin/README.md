@@ -8,7 +8,7 @@ To import legacy local data, run `npm.cmd run db:import-admin`. This imports lea
 
 From the repository root, run `npm.cmd install`. In `server/.env`, set `ADMIN_API_TOKEN` to a long random value. Generate one with `node --input-type=module -e "import {randomBytes} from 'node:crypto'; console.log(randomBytes(32).toString('hex'))"`. Keep the token private and never put it in frontend environment variables.
 
-Run `npm.cmd run dev:admin`, open http://127.0.0.1:5175, and enter that token. The token stays in React memory and is cleared on sign-out or reload. Build with `npm.cmd run build:admin`. Run API tests with `npm.cmd test`.
+Run `npm.cmd run dev:admin`, open http://127.0.0.1:5175, and enter that token. The browser keeps the session in that tab and revalidates it after a reload. Signing out clears that tab's session. For access from phones or other computers, use the [production admin panel](https://admin.getmedconnects.com) and the production admin token. Devices can sign in independently. The local development address is only reachable on the computer running Vite. Build with `npm.cmd run build:admin`. Run API tests with `npm.cmd test`.
 
 ## Neon setup
 

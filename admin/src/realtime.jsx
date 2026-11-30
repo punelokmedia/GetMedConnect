@@ -3,9 +3,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createRealtimeClient } from '@neon/realtime/client';
 import { RealtimeProvider, useLiveQuery } from '@neon/realtime-react';
 
+const collections = ['leads', 'doctors', 'appointments'];
+const refreshInterval = 5000;
+
 async function fetchQuery(token, collection, signal) {
   const response = await apiFetch(`/api/admin/live/${collection}`, { signal, headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new Error(response.status === 503 ? 'Live updates are not configured. Use Refresh.' : 'Live connection unavailable. Use Refresh.');
+  if (!response.ok) throw new Error('Live feed unavailable.');
   return response.json();
 }
 function LiveCollection({ token, collection, sealedQuery, onRows, onStatus }) {
@@ -19,20 +22,51 @@ function LiveCollection({ token, collection, sealedQuery, onRows, onStatus }) {
 }
 export function AdminLiveSync({ token, onRows }) {
   const [connection, setConnection] = useState(null);
-  const [error, setError] = useState('');
   const [states, setStates] = useState({});
+  const [refreshStatus, setRefreshStatus] = useState('Starting automatic updates…');
   useEffect(() => {
     const controller = new AbortController();
     let client;
-    Promise.all(['leads', 'doctors', 'appointments'].map(async collection => ({ collection, ...await fetchQuery(token, collection, controller.signal) })))
+    Promise.all(collections.map(async collection => ({ collection, ...await fetchQuery(token, collection, controller.signal) })))
       .then(queries => {
         if (controller.signal.aborted) return;
         client = createRealtimeClient({ url: queries[0].url });
         setConnection({ client, queries });
-      }).catch(error => { if (!controller.signal.aborted) setError(error.message); });
+      }).catch(() => {
+        // The records endpoint supplies automatic updates when the live feed is unavailable.
+      });
     return () => { controller.abort(); client?.close(); };
   }, [token]);
-  const values = Object.values(states);
-  const status = error || (values.some(value => value === 'error') ? 'Live updates interrupted. Use Refresh or sign in again.' : values.length === 3 && values.every(value => value === 'live') ? '● Live updates connected' : 'Connecting live updates…');
+  const live = collections.every(collection => states[collection] === 'live');
+  useEffect(() => {
+    if (live) return;
+    const controller = new AbortController();
+    let timer;
+    async function refreshRecords() {
+      try {
+        const response = await apiFetch('/api/admin/records', {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        if (response.status === 401 || response.status === 403) {
+          if (!controller.signal.aborted) setRefreshStatus('Session expired. Sign in again to resume updates.');
+          return;
+        }
+        if (!response.ok) throw new Error('Records unavailable.');
+        const rows = await response.json();
+        if (!controller.signal.aborted) {
+          onRows(rows);
+          setRefreshStatus('● Automatic updates on');
+        }
+      } catch {
+        if (!controller.signal.aborted) setRefreshStatus('Reconnecting automatic updates…');
+      }
+      if (!controller.signal.aborted) timer = setTimeout(refreshRecords, refreshInterval);
+    }
+    timer = setTimeout(refreshRecords, refreshInterval);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [live, token, onRows]);
+  const status = live ? '● Live updates connected' : refreshStatus;
   return <div className="live-status" role="status">{status}{connection && <RealtimeProvider client={connection.client}>{connection.queries.map(({ collection, sealedQuery }) => <LiveCollection key={collection} token={token} collection={collection} sealedQuery={sealedQuery} onRows={onRows} onStatus={setStates}/>)}</RealtimeProvider>}</div>;
 }
