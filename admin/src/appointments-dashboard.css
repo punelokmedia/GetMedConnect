@@ -1,0 +1,87 @@
+.dashboard-shell.appointments-shell {
+  padding-block: 56px;
+  padding-right: max(3.33vw, 24px);
+  background: #fdfdfd;
+}
+
+.appointments-shell .dashboard-content { padding-top: 32px; }
+.appointments-shell .dashboard-heading { margin-bottom: 66px; }
+.appointments-shell .dashboard-metrics article { min-height: 154px; }
+
+.appointments-panel {
+  overflow: hidden;
+  border: 1px solid #e0e7e3;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 1px 3px #102b2a0a;
+}
+
+.appointments-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 20px;
+}
+
+.appointments-toolbar h2 { margin: 0 auto 0 0; font-size: 17px; }
+.appointments-toolbar input { width: min(224px, 100%); }
+.appointments-toolbar select { width: 104px; }
+.appointments-toolbar input,
+.appointments-toolbar select { padding: 8px 12px; border-color: #b9c0c1; font-size: 12px; }
+.appointments-toolbar button { padding: 8px 15px; background: var(--dashboard-green); font-size: 12px; }
+.appointments-toolbar .dashboard-icon { width: 12px; height: 12px; }
+
+.appointments-panel table { min-width: 800px; color: #344257; }
+.appointments-panel th {
+  height: 61px;
+  background: var(--dashboard-blue);
+  color: #101820;
+  font-size: 10px;
+  font-weight: 700;
+}
+.appointments-panel td { height: 65px; padding-block: 12px; border-color: #edf2f7; }
+.appointments-panel tr:last-child td { border-bottom: 0; }
+.appointments-panel th:first-child,
+.appointments-panel td:first-child { padding-left: clamp(16px, 3.25vw, 47px); }
+.appointments-panel th:last-child,
+.appointments-panel td:last-child { padding-right: clamp(16px, 3.25vw, 47px); text-align: right; }
+.appointments-panel td strong { color: #101828; }
+.appointments-panel td small { margin-top: 2px; color: var(--dashboard-muted); font-size: 11px; white-space: pre-wrap; }
+.appointments-panel time { white-space: nowrap; }
+.appointments-panel td select { min-width: 98px; padding: 6px 8px; border-color: #959ca3; background: var(--dashboard-cream); }
+.appointments-panel td .appointment-outcome { background: var(--dashboard-blue); color: #344257; }
+.appointments-panel td .appointment-outcome:disabled { opacity: 1; }
+.appointments-panel .appointment-feedback { min-width: 105px; white-space: pre-wrap; }
+.appointments-panel .danger { padding: 6px 16px; background: #c51414; font-size: 12px; }
+
+.appointments-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+.appointments-footer .footnote { margin: 0; color: #344257; }
+.appointments-footer .live-status {
+  position: static;
+  margin-left: auto;
+  background: var(--dashboard-blue);
+  color: var(--dashboard-green);
+  border-color: #b9c0c1;
+}
+
+@media (min-width: 1251px) {
+  .appointments-shell > main { min-height: 1103px; }
+}
+
+@media (max-width: 1250px) {
+  .appointments-shell .dashboard-heading { margin-bottom: 36px; }
+}
+
+@media (max-width: 650px) {
+  .dashboard-shell.appointments-shell { padding: 12px; }
+  .appointments-toolbar { padding: 16px; }
+  .appointments-toolbar h2 { flex-basis: 100%; }
+}

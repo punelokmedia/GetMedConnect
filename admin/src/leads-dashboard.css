@@ -1,0 +1,64 @@
+.dashboard-shell.leads-shell {
+  padding-block: 56px;
+  padding-right: max(3.33vw, 24px);
+  background: #fdfdfd;
+}
+
+.leads-panel {
+  padding: 24px;
+  border: 1px solid #dfe7f0;
+  border-radius: 17px;
+  background: #fdfdfd;
+  box-shadow: 0 1px 3px #102b2a0a;
+}
+
+.leads-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.leads-toolbar h2 { margin: 0 auto 0 0; font-size: 24px; }
+.leads-toolbar input { width: min(256px, 100%); }
+.leads-toolbar select { min-width: 118px; }
+.leads-toolbar input, .leads-toolbar select {
+  border-color: #b9c0c1;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.leads-toolbar .leads-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 15px;
+  background: var(--dashboard-green);
+  font-size: 14px;
+}
+
+.leads-add .dashboard-icon { width: 14px; height: 14px; }
+.leads-panel table { min-width: 830px; font-size: 14px; color: #344257; }
+.leads-panel th { padding: 17px 11px; background: var(--dashboard-blue); color: #111827; }
+.leads-panel td { padding: 15px 11px; height: 84px; border-color: #edf2f7; }
+.leads-panel th:first-child, .leads-panel td:first-child { padding-left: 26px; }
+.leads-panel th:last-child, .leads-panel td:last-child { padding-right: 26px; text-align: right; }
+.leads-panel tr:last-child td { border-bottom: 0; }
+.leads-panel td strong { color: #101828; }
+.leads-panel td small { margin-top: 2px; color: var(--dashboard-muted); }
+.leads-panel td:first-child time { display: block; }
+.leads-panel td select { background: var(--dashboard-cream); border-color: #aaa29a; color: var(--dashboard-green); }
+.leads-details { min-width: 112px; white-space: pre-wrap; }
+
+@media (min-width: 1251px) {
+  .leads-shell > main { min-height: 1103px; }
+  .leads-panel { padding-bottom: 64px; }
+}
+
+@media (max-width: 650px) {
+  .dashboard-shell.leads-shell { padding: 12px; }
+  .leads-panel { padding: 15px; }
+  .leads-toolbar h2 { flex-basis: 100%; }
+  .leads-toolbar input { width: 100%; }
+}

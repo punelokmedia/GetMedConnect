@@ -1,0 +1,96 @@
+.dashboard-shell.doctor-registry-shell {
+  position: relative;
+  padding-block: 56px;
+  padding-right: max(3.95vw, 24px);
+  background: #fdfdfd;
+}
+
+.doctor-registry-shell .dashboard-sidebar { min-height: 1103px; align-self: start; }
+.doctor-registry-shell .dashboard-content { padding-top: 32px; }
+.doctor-registry-shell .dashboard-heading { margin-bottom: 66px; }
+.doctor-registry-shell .dashboard-metrics article { min-height: 154px; }
+.doctor-registry-shell .dashboard-metrics,
+.doctor-registry-shell .panel,
+.doctor-registry-shell .footnote { margin-inline: 8px 0; }
+
+.doctor-registry-shell .panel {
+  padding: 0;
+  margin-bottom: 44px;
+  border-radius: 12px;
+  border-color: #e0e7e3;
+  overflow: hidden;
+}
+
+.doctor-registry-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 24px 20px 20px;
+}
+
+.doctor-registry-shell .panel h2 { font-size: 17px; }
+.doctor-registry-toolbar h2 { margin: 0 auto 0 0; }
+.doctor-registry-toolbar input { width: min(256px, 100%); }
+.doctor-registry-toolbar select { width: 118px; }
+.doctor-registry-toolbar input,
+.doctor-registry-toolbar select { border-color: #b9c0c1; padding: 8px 14px; font-size: 14px; }
+.doctor-registry-toolbar .doctor-register {
+  margin-left: 15px;
+  padding: 7px 14px;
+  background: var(--dashboard-green);
+  font-size: 13px;
+}
+.doctor-register .dashboard-icon { width: 13px; height: 13px; }
+
+.doctor-registry-shell table { min-width: 720px; color: #344257; }
+.doctor-registry-shell .panel th { background: var(--dashboard-blue); color: #101820; font-weight: 700; }
+.doctor-registry-shell .panel td { border-color: #edf2f7; }
+.doctor-registry-shell .panel tr:last-child td { border-bottom: 0; }
+.doctor-registry-shell .panel td strong { color: #101828; }
+.doctor-registry-shell .panel th:first-child,
+.doctor-registry-shell .panel td:first-child { padding-left: clamp(16px, 3vw, 44px); }
+.doctor-registry-shell .panel th:last-child,
+.doctor-registry-shell .panel td:last-child { padding-right: clamp(16px, 3vw, 44px); }
+
+.doctor-registry td { height: 86px; padding-block: 14px; }
+.doctor-registry td:first-child { width: 24%; }
+.doctor-registry td:nth-child(2) { width: 21%; }
+.doctor-registry td:nth-child(3) { width: 16%; }
+.doctor-registry td small { margin-top: 4px; color: var(--dashboard-muted); font-size: 11px; }
+.doctor-registry td select { background: var(--dashboard-cream); border-color: #aaa29a; padding: 4px; }
+.doctor-registry-name { display: flex; align-items: center; gap: 8px; }
+.doctor-registry-name button { flex: 0 1 auto; border-radius: 20px; padding: 3px 10px; font-size: 11px; font-weight: 500; }
+.doctor-registry-shell .secondary { background: #f0f4f8; color: #344257; }
+.doctor-registry-shell .doctor-registry-name .secondary { background: #ebf1ee; }
+
+.doctor-registry-shell .doctor-login-access > h2 { margin: 28px 24px 4px; }
+.doctor-registry-shell .doctor-login-access > p { margin: 0 24px 22px; color: #344257; font-size: 13px; line-height: 1.35; }
+.doctor-registry-shell .doctor-login-access > .table-wrap + p { margin-top: 20px; }
+.doctor-login-access td { padding-block: 16px; }
+.doctor-login-access td:nth-child(2) { width: 26%; }
+.doctor-login-access td:nth-child(3) { width: 14%; }
+.doctor-login-access td:last-child { width: 40%; }
+.doctor-login-access .account-actions button { padding: 6px 12px; }
+.doctor-registry-shell .doctor-login-access button:not(.secondary) { background: var(--dashboard-green); }
+.doctor-registry-shell .doctor-login-access .credentials-box { margin: 24px; }
+.doctor-registry-shell .footnote { margin-block: 60px 8px; color: #344257; }
+.doctor-registry-shell > .live-status { position: absolute; bottom: 56px; right: max(3.95vw, 24px); background: var(--dashboard-blue); color: var(--dashboard-green); }
+
+@media (max-width: 1250px) {
+  .doctor-registry-shell .dashboard-heading { margin-bottom: 36px; }
+  .doctor-registry-shell .footnote { margin-top: 32px; }
+  .doctor-registry-shell > .live-status { bottom: 16px; }
+}
+
+@media (max-width: 650px) {
+  .dashboard-shell.doctor-registry-shell { padding: 12px; }
+  .doctor-registry-shell .dashboard-sidebar { min-height: auto; align-self: stretch; }
+  .doctor-registry-shell .dashboard-metrics,
+  .doctor-registry-shell .panel,
+  .doctor-registry-shell .footnote { margin-inline: 0; }
+  .doctor-registry-toolbar { padding: 16px; }
+  .doctor-registry-toolbar h2 { flex-basis: 100%; }
+  .doctor-registry-toolbar .doctor-register { margin-left: 0; }
+  .doctor-registry-shell > .live-status { position: static; margin-block: 12px; }
+}

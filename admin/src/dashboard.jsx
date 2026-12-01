@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './dashboard.css';
 
 const icons = {
@@ -12,6 +12,8 @@ const icons = {
   bolt: 'm13 2-9 12h7l-1 8 10-12h-8Z',
   refresh: 'M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5 M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5',
   plus: 'M12 5v14M5 12h14',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  close: 'm6 6 12 12M18 6 6 18',
 };
 
 export function DashboardIcon({ name }) {
@@ -27,53 +29,69 @@ const navigation = [
 ];
 
 export function AdminSidebar({ page, leadCount, onNavigate, onSignOut }) {
-  return <aside className="dashboard-sidebar">
-    <div className="dashboard-brand"><img src="/sign-in/brand.svg" width="266" height="60" alt="GetMedConnect"/></div>
-    <p>Admin workspace</p>
-    <nav aria-label="Admin workspace">
-      {navigation.map(([label, icon]) => <button key={label} className={page === label ? 'selected' : ''} aria-current={page === label ? 'page' : undefined} onClick={() => onNavigate(label)}>
+  const drawer = useRef(null);
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 650px)');
+    const closeOnDesktop = event => { if (!event.matches) drawer.current?.close(); };
+    mobile.addEventListener('change', closeOnDesktop);
+    return () => mobile.removeEventListener('change', closeOnDesktop);
+  }, []);
+  const brand = <img src="/sign-in/brand.svg" width="266" height="60" alt="GetMedConnect"/>;
+  const menu = mobile => <nav aria-label="Admin workspace">
+      {navigation.map(([label, icon]) => <button key={label} className={page === label ? 'selected' : ''} aria-current={page === label ? 'page' : undefined} onClick={() => {
+        if (mobile) drawer.current.close();
+        onNavigate(label);
+      }}>
         <DashboardIcon name={icon}/>{label}
         {label === 'Leads' && <span className="dashboard-lead-count">{leadCount}</span>}
       </button>)}
-    </nav>
-    <div className="dashboard-account">
-      <span className="avatar" aria-hidden="true">AD</span>
-      <div><strong>Administrator</strong><small>Local workspace</small></div>
-      <button className="logout" onClick={onSignOut}>Sign out</button>
+    </nav>;
+  return <>
+    <aside className="dashboard-sidebar">
+      <div className="dashboard-brand">{brand}</div>
+      <p>Admin workspace</p>
+      {menu(false)}
+      <AdminAccount onSignOut={onSignOut}/>
+    </aside>
+    <div className="admin-mobile-bar">
+      {brand}
+      <button aria-label="Open admin menu" aria-haspopup="dialog" onClick={() => drawer.current.showModal()}><DashboardIcon name="menu"/></button>
     </div>
-  </aside>;
+    <dialog className="admin-mobile-drawer" aria-label="Admin workspace" ref={drawer} onClick={event => {
+      if (event.target === event.currentTarget) {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) drawer.current.close();
+      }
+    }}>
+      <div className="admin-mobile-bar">
+        {brand}
+        <button aria-label="Close admin menu" onClick={() => drawer.current.close()}><DashboardIcon name="close"/></button>
+      </div>
+      <p>Admin workspace</p>
+      {menu(true)}
+    </dialog>
+  </>;
 }
 
-export function AdminDashboard({ leads, doctors, appointments, leadStatuses, leadName, doctorName, busy, onRefresh, onManageLeads, onCreateAppointment }) {
-  const [days, setDays] = useState('30');
-  const now = Date.now();
-  const cutoff = now - Number(days) * 86400000;
-  const inRange = row => days === 'all' || (Date.parse(row.createdAt) >= cutoff && Date.parse(row.createdAt) <= now);
-  const recentLeads = leads.filter(inRange);
-  const recentAppointments = appointments.filter(inRange);
-  const completed = recentAppointments.filter(row => row.status === 'Completed');
-  const converted = completed.filter(row => row.outcome === 'Converted').length;
-  const upcoming = appointments
-    .filter(row => ['Scheduled', 'Confirmed'].includes(row.status) && Date.parse(row.scheduledAt) >= now)
-    .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))
-    .slice(0, 5);
-  const metrics = [
-    ['people', 'Total leads', recentLeads.length, 'Enquiries in your pipeline'],
-    ['doctor', 'Active doctors', doctors.filter(row => row.status === 'Active').length, 'Available for assignment'],
-    ['calendar', 'Appointments', recentAppointments.length, 'Across all stages'],
-    ['trend', 'Conversion rate', completed.length ? `${Math.round(converted / completed.length * 100)}%` : '—', `${converted} converted / ${completed.length} completed`],
-  ];
+export function AdminAccount({ onSignOut, mobile = false }) {
+  return <div className={`dashboard-account${mobile ? ' admin-mobile-account' : ''}`}>
+    <span className="avatar" aria-hidden="true">AD</span>
+    <div><strong>Administrator</strong><small>Local workspace</small></div>
+    <button className="logout" onClick={onSignOut}>Sign out</button>
+  </div>;
+}
 
-  return <>
+export function DashboardHeading({ title, description, days, onDaysChange, busy, onRefresh }) {
+  return (
     <div className="dashboard-heading">
       <div>
-        <h1>Your care network at a glance</h1>
-        <p>Follow every enquiry through to a completed appointment.</p>
+        <h1>{title}</h1>
+        <p>{description}</p>
       </div>
       <div className="dashboard-controls">
         <div className="dashboard-range">
           <DashboardIcon name="calendar"/>
-          <select aria-label="Date range for leads and appointment metrics" value={days} onChange={event => setDays(event.target.value)}>
+          <select aria-label="Date range for leads and appointment metrics" value={days} onChange={event => onDaysChange(event.target.value)}>
             <option value="7">Last 7 Days</option>
             <option value="30">Last 30 Days</option>
             <option value="90">Last 90 Days</option>
@@ -83,6 +101,20 @@ export function AdminDashboard({ leads, doctors, appointments, leadStatuses, lea
         <button disabled={busy} onClick={onRefresh}><DashboardIcon name="refresh"/> Refresh</button>
       </div>
     </div>
+  );
+}
+
+export function DashboardMetrics({ leads, doctors, appointments }) {
+  const completed = appointments.filter(row => row.status === 'Completed');
+  const converted = completed.filter(row => row.outcome === 'Converted').length;
+  const metrics = [
+    ['people', 'Total leads', leads.length, 'Enquiries in your pipeline'],
+    ['doctor', 'Active doctors', doctors.filter(row => row.status === 'Active').length, 'Available for assignment'],
+    ['calendar', 'Appointments', appointments.length, 'Across all stages'],
+    ['trend', 'Conversion rate', completed.length ? `${Math.round(converted / completed.length * 100)}%` : '—', `${converted} converted / ${completed.length} completed`],
+  ];
+
+  return (
     <div className="dashboard-metrics">
       {metrics.map(([icon, label, value, note]) => <article key={label}>
         <h2><span><DashboardIcon name={icon}/></span>{label}</h2>
@@ -90,6 +122,32 @@ export function AdminDashboard({ leads, doctors, appointments, leadStatuses, lea
         <small>{note}</small>
       </article>)}
     </div>
+  );
+}
+
+export function dashboardDateRange(rows, days) {
+  if (days === 'all') return rows;
+  const now = Date.now();
+  const cutoff = now - Number(days) * 86400000;
+  return rows.filter(row => {
+    const createdAt = Date.parse(row.createdAt);
+    return createdAt >= cutoff && createdAt <= now;
+  });
+}
+
+export function AdminDashboard({ leads, doctors, appointments, leadStatuses, leadName, doctorName, busy, onRefresh, onManageLeads, onCreateAppointment }) {
+  const [days, setDays] = useState('30');
+  const now = Date.now();
+  const recentLeads = dashboardDateRange(leads, days);
+  const recentAppointments = dashboardDateRange(appointments, days);
+  const upcoming = appointments
+    .filter(row => ['Scheduled', 'Confirmed'].includes(row.status) && Date.parse(row.scheduledAt) >= now)
+    .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))
+    .slice(0, 5);
+
+  return <>
+    <DashboardHeading title="Your care network at a glance" description="Follow every enquiry through to a completed appointment." days={days} onDaysChange={setDays} busy={busy} onRefresh={onRefresh}/>
+    <DashboardMetrics leads={recentLeads} doctors={doctors} appointments={recentAppointments}/>
     <div className="dashboard-middle">
       <article className="dashboard-card">
         <h2><DashboardIcon name="funnel"/>Lead pipeline</h2>

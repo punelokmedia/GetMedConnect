@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { DashboardHeading, DashboardMetrics, dashboardDateRange } from './dashboard.jsx';
 import './lead-sheet.css';
 
 const standardColumns = [
@@ -57,7 +58,8 @@ function parseClipboard(text) {
   return result;
 }
 
-export function LeadSheet({ leads, api, onRefresh }) {
+export function LeadSheet({ leads, completeLeads, doctors, appointments, api, onRefresh, children }) {
+  const [days, setDays] = useState('30');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState(null);
@@ -92,8 +94,9 @@ export function LeadSheet({ leads, api, onRefresh }) {
 
   const columns = useMemo(() => [...standardColumns, ...extraColumns.map((id, index) => [`extra${id}`, `Extra ${index + 1}`])], [extraColumns]);
   const rows = useMemo(() => {
+    const search = query.trim().toLowerCase();
     const visible = leads.filter(row => (!filter || row.status === filter) &&
-      columns.some(([col]) => display(cellValue(row, col), col).toLowerCase().includes(query.trim().toLowerCase())));
+      (!search || columns.some(([col]) => String(display(cellValue(row, col), col)).toLowerCase().includes(search))));
     if (sort) visible.sort((a, b) => String(cellValue(a, sort.col) ?? '').localeCompare(String(cellValue(b, sort.col) ?? ''), undefined, { numeric: true }) * sort.direction);
     return visible;
   }, [leads, query, filter, sort, columns]);
@@ -337,12 +340,22 @@ export function LeadSheet({ leads, api, onRefresh }) {
     handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', move), { once: true });
   }
   const canColor = Boolean(range && colors && !busy);
-  return <section className="panel lead-sheet">
-    <div className="sheet-tools">
-      <input aria-label="Search lead sheet" placeholder="Search leads" value={query} onChange={event => { setQuery(event.target.value); setSelection(null); }}/>
+  return <>
+    <DashboardHeading title="Lead Sheet" description="Edit lead records in a spreadsheet view. Changes save automatically." days={days} onDaysChange={setDays} busy={busy || Boolean(editor)} onRefresh={() => run(async () => {
+      await onRefresh();
+      setNotice('Lead sheet refreshed.');
+    })}/>
+    <DashboardMetrics leads={dashboardDateRange(completeLeads, days)} doctors={doctors} appointments={dashboardDateRange(appointments, days)}/>
+    {children}
+    <section className="lead-sheet" aria-labelledby="lead-sheet-title">
+    <div className="sheet-tools sheet-filters">
+      <h2 id="lead-sheet-title">Lead records</h2>
+      <input type="search" aria-label="Search lead sheet" placeholder="Search leads…" value={query} onChange={event => { setQuery(event.target.value); setSelection(null); }}/>
       <select aria-label="Filter lead sheet by status" value={filter} onChange={event => { setFilter(event.target.value); setSelection(null); }}>
         <option value="">All statuses</option>{statuses.map(status => <option key={status}>{status}</option>)}
       </select>
+    </div>
+    <div className="sheet-tools" role="group" aria-label="Sheet editing tools">
       <form className="sheet-dimension" onSubmit={event => addDimensions(event, 'rows', rowCount)}>
         <input aria-label="Number of rows to add" type="number" min="1" max="100" required value={rowCount} onChange={event => setRowCount(event.target.value)}/>
         <button disabled={busy || !!editor}>Add rows</button>
@@ -356,7 +369,7 @@ export function LeadSheet({ leads, api, onRefresh }) {
       <button className="secondary" disabled={busy || !history.future.length} onClick={() => replay(false)}>Redo</button>
       <button className="secondary" disabled={busy || !range || range.top === range.bottom} onClick={fillDown}>Fill down</button>
     </div>
-    <div className="sheet-tools sheet-colors" aria-label="Fill color">
+    <div className="sheet-tools sheet-colors" role="group" aria-label="Fill color">
       <strong>Fill color</strong>
       {palette.map(color => <button key={color} className="sheet-swatch" style={{ backgroundColor: color }} aria-label={`Fill with ${color}`} disabled={!canColor} onClick={() => fillColor(color)}/>)}
       <input type="color" aria-label="Custom fill color" value={customColor} onChange={event => setCustomColor(event.target.value)}/>
@@ -366,7 +379,7 @@ export function LeadSheet({ leads, api, onRefresh }) {
     <div className="sheet-message">
       {error ? <span role="alert" className="error">{error}</span> : <span role="status">{busy ? 'Saving…' : notice || 'Double-click to edit. Changes save automatically.'}</span>}
     </div>
-    <div className="sheet-scroll" ref={grid} onCopy={copy} onPaste={paste}
+    <div className="sheet-scroll" role="region" aria-labelledby="lead-sheet-title" tabIndex={0} ref={grid} onCopy={copy} onPaste={paste}
       onPointerUp={() => { dragging.current = false; draggingRows.current = false; }}
       onPointerCancel={() => { dragging.current = false; draggingRows.current = false; }}
       onPointerLeave={() => { dragging.current = false; draggingRows.current = false; }}>
@@ -423,7 +436,8 @@ export function LeadSheet({ leads, api, onRefresh }) {
           })}
         </tr>)}</tbody>
       </table>
-      {!rows.length && <p className="empty">No leads to display.</p>}
+      {!rows.length && <p className="empty">{query.trim() || filter ? 'No leads match your search or status filter.' : 'No leads yet. Add a row to get started.'}</p>}
     </div>
-  </section>;
+    </section>
+  </>;
 }
