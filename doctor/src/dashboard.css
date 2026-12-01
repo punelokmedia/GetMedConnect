@@ -217,6 +217,9 @@ body:has(.mint-workspace) { background: #fdfdfd; }
   .mint-shell > .mint-sidebar,
   .mint-header > .mint-toolbar { display: none; }
   .mint-mobile-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;

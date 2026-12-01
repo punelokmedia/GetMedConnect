@@ -179,7 +179,12 @@ export function createDoctorPortalRouter({ accounts, auth, profiles = null, noti
     if (!token) return res.status(401).json({ error: 'Sign in with your admin-provided account.' });
     let identity;
     try { identity = await auth.verifyIdToken(token, true); }
-    catch { return res.status(401).json({ error: 'Your session expired or access was disabled. Sign in again.' }); }
+    catch (error) {
+      if (['auth/internal-error', 'app/network-error', 'app/network-timeout'].includes(error.code)) {
+        return res.status(503).json({ error: 'Could not verify your doctor session. Please try again.' });
+      }
+      return res.status(401).json({ error: 'Your session expired or access was disabled. Sign in again.' });
+    }
     const account = await accounts.getByUid(identity.uid);
     if (!account?.loginEnabled) return res.status(403).json({ error: 'No enabled doctor account is linked to this login. Contact your administrator.' });
     const provider = identity.firebase?.sign_in_provider;

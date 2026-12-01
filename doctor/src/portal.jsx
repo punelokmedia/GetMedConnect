@@ -21,8 +21,12 @@ export function DoctorPortal() {
   const [refresh, setRefresh] = useState(0);
   useEffect(() => auth ? onAuthStateChanged(auth, next => { setUser(next); setProfile(null); setAppointments([]); setChecking(Boolean(next)); setPasswordForm(false); }) : undefined, []);
   async function request(currentUser, path, options = {}) {
-    const token = await currentUser.getIdToken();
-    const response = await apiFetch(`/api/doctor${path}`, { ...options, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, cache: 'no-store' });
+    async function send(forceRefresh = false) {
+      const token = await currentUser.getIdToken(forceRefresh);
+      return apiFetch(`/api/doctor${path}`, { ...options, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, cache: 'no-store' });
+    }
+    let response = await send();
+    if (response.status === 401) response = await send(true);
     const result = await response.json();
     if (!response.ok) throw Object.assign(new Error(result.error || 'Could not load the doctor workspace.'), { status: response.status, fields: result.fields });
     return result;
@@ -39,7 +43,15 @@ export function DoctorPortal() {
         const records = next.account.mustChangePassword ? [] : (await request(user, '/appointments')).appointments;
         if (current) { setProfile(next); setAppointments(records); setError(''); }
       } catch (error) {
-        if (current) { setError(friendlyError(error)); setProfile(null); setAppointments([]); if (error.status === 401) await signOut(auth); }
+        if (current) {
+          setError(friendlyError(error));
+          const sessionEnded = error.status === 401 || error.code === 'auth/user-token-expired' || error.code === 'auth/user-disabled';
+          if (sessionEnded || error.status === 403) {
+            setProfile(null);
+            setAppointments([]);
+          }
+          if (sessionEnded && auth.currentUser === user) await signOut(auth);
+        }
       } finally { fetching = false; if (current) setChecking(false); }
     }
     load();
@@ -96,13 +108,13 @@ export function DoctorPortal() {
   }
   const needsPassword = profile?.account.mustChangePassword || passwordForm;
   if (profile && !needsPassword && !checking) return <DoctorDashboard profile={profile} appointments={appointments} busy={busy} error={error} onRefresh={() => setRefresh(value => value + 1)} onPassword={() => setPasswordForm(true)} onSignOut={() => signOut(auth)} onUpdate={updateAppointment} onProfileSave={saveProfile} onFeedbackSave={saveFeedback}/>;
-  if (!user) return <DoctorSignIn checking={checking} configured={isFirebaseConfigured} busy={busy} error={error} notice={notice} onLogin={login} onClearError={() => setError('')}/>;
-
   if (checking) {
-    return <DoctorAccessPage title="Doctor Login">
+    return <DoctorAccessPage title="Doctor Portal">
       {() => <p className="auth-loading" role="status">Checking your doctor access…</p>}
     </DoctorAccessPage>;
   }
+
+  if (!user) return <DoctorSignIn configured={isFirebaseConfigured} busy={busy} error={error} notice={notice} onLogin={login} onClearError={() => setError('')}/>;
 
   if (!profile) {
     return (
