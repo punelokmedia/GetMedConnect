@@ -51,7 +51,7 @@ export function createAdminStore(path) {
   };
 }
 
-export function createAdminRouter({ store, token, live = null, accountService = null, profiles = null, notifyAppointment = null }) {
+export function createAdminRouter({ store, token, live = null, accountService = null, profiles = null, notifyAppointment = null, whatsapp = null }) {
   const router = express.Router();
   router.use(rateLimit({ windowMs: 60000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false }));
   router.use((req, res, next) => {
@@ -62,6 +62,7 @@ export function createAdminRouter({ store, token, live = null, accountService = 
     next();
   });
   if (accountService) router.use(doctorAccountAdminRouter(accountService));
+  if (whatsapp) router.use('/whatsapp', whatsapp);
   router.get('/doctors/:id/profile', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (!profiles) return res.status(503).json({ error: 'Doctor profile database is not configured.' });

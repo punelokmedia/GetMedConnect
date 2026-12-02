@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWhatsAppNotifier, normalizeWhatsAppPhone } from '../src/whatsapp.js';
+import { createWhatsAppNotifier, createWhatsAppProvider, normalizeWhatsAppPhone } from '../src/whatsapp.js';
 
 const env = { TWILIO_ACCOUNT_SID: 'AC' + 'a'.repeat(32), TWILIO_AUTH_TOKEN: 'secret', TWILIO_WHATSAPP_FROM: 'whatsapp:+15558810348', WHATSAPP_PATIENT_TEMPLATE: 'HX' + 'b'.repeat(32), WHATSAPP_DOCTOR_TEMPLATE: 'HX' + 'c'.repeat(32) };
 const payload = { appointment: { id: 'booking', scheduledAt: '2027-01-15T09:00:00Z' }, patient: { name: 'Patient', phone: '9876543210' }, doctor: { name: 'Doctor', phone: '+919876543211' } };
@@ -39,4 +39,29 @@ test('missing config does not call provider; invalid patient does not block doct
   assert.equal(result.patient.reason, 'invalid_phone');
   assert.equal(result.doctor.status, 'accepted');
   assert.equal(count, 1);
+});
+
+test('reference-free patient booking sends only the date to the replacement template', async () => {
+  const template = 'HX' + 'd'.repeat(32);
+  const calls = [];
+  const provider = { send: async (...args) => { calls.push(args); return { status: 'accepted' }; } };
+  const notify = createWhatsAppNotifier({ env: { ...env, WHATSAPP_PATIENT_BOOKING_NO_REFERENCE_TEMPLATE: template }, provider });
+  await notify(payload);
+  assert.equal(calls[0][1], template);
+  assert.deepEqual(Object.keys(calls[0][2]), ['1']);
+  assert.equal(calls[1][2][2], payload.appointment.id);
+});
+
+test('campaign picker only accepts approved marketing templates from Twilio', async () => {
+  const makeTemplate = (category, status) => ({
+    sid: 'HX' + 'a'.repeat(32), friendly_name: category, approval_requests: { category, status },
+    variables: {}, types: { 'twilio/text': { body: 'Hello {{1}}' } },
+  });
+  const provider = createWhatsAppProvider({ env, fetchImpl: async () => ({
+    ok: true,
+    json: async () => ({ contents: [makeTemplate('UTILITY', 'approved'), makeTemplate('MARKETING', 'pending'), makeTemplate('MARKETING', 'approved')] }),
+  }) });
+  assert.deepEqual(await provider.marketingTemplates(), [
+    { sid: 'HX' + 'a'.repeat(32), name: 'MARKETING', body: 'Hello {{1}}', variables: ['1'] },
+  ]);
 });

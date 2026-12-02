@@ -14,6 +14,7 @@ const icons = {
   plus: 'M12 5v14M5 12h14',
   menu: 'M4 6h16M4 12h16M4 18h16',
   close: 'm6 6 12 12M18 6 6 18',
+  message: 'M20 11.5a8 8 0 0 1-8 8 8 8 0 0 1-3.5-.8L4 20l1.3-4.5a8 8 0 1 1 14.7-4ZM8 11.5h8',
 };
 
 export function DashboardIcon({ name }) {
@@ -26,6 +27,7 @@ const navigation = [
   ['Doctors', 'doctor'],
   ['Appointments', 'calendar'],
   ['Lead Sheet', 'sheet'],
+  ['WhatsApp', 'message'],
 ];
 
 export function AdminSidebar({ page, leadCount, onNavigate, onSignOut }) {

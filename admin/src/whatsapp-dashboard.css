@@ -1,0 +1,25 @@
+.whatsapp-dashboard .dashboard-heading { margin-bottom: 30px; }
+.whatsapp-dashboard .panel { border: 1px solid #e0e7e3; }
+.whatsapp-heading, .whatsapp-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.whatsapp-heading h2 { margin: 0; }
+.whatsapp-dashboard button { background: var(--dashboard-green); padding: 8px 12px; font-size: 13px; }
+.whatsapp-dashboard button.secondary { background: #eef3f8; color: #344257; }
+.whatsapp-dashboard table { min-width: 590px; }
+.whatsapp-dashboard th { background: var(--dashboard-blue); color: #344257; }
+.whatsapp-dashboard td { padding-block: 13px; }
+.whatsapp-dashboard .whatsapp-status { display: inline-block; padding: 4px 8px; border-radius: 8px; background: #eef3f8; color: #344257; }
+.whatsapp-status:is([data-status="delivered"], [data-status="read"]) { background: #def7eb; color: #075d47; }
+.whatsapp-status:is([data-status="failed"], [data-status="undelivered"], [data-status="not_configured"]) { background: #fff0ed; color: #a13f35; }
+.whatsapp-pagination { justify-content: flex-end; margin-top: 14px; font-size: 13px; }
+.whatsapp-campaign-form { max-width: 560px; }
+.whatsapp-preview { margin: 12px 0; padding: 12px; background: #eef6f1; border-radius: 8px; white-space: pre-wrap; }
+.whatsapp-consent { margin-top: 20px; padding-top: 14px; border-top: 1px solid #e0e7e3; }
+.whatsapp-consent summary { cursor: pointer; font-weight: 700; }
+.whatsapp-consent ul { list-style: none; margin: 12px 0 0; padding: 0; max-height: 320px; overflow: auto; }
+.whatsapp-consent li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #edf2ef; }

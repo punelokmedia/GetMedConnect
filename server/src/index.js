@@ -4,7 +4,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { app as enquiryApp, configured, frontendOrigins } from './runtime.js';
 import { createAdminRouter } from './admin.js';
-import { createWhatsAppNotifier } from './whatsapp.js';
+import { createWhatsAppNotifier, createWhatsAppProvider } from './whatsapp.js';
+import { createWhatsAppAdmin } from './whatsapp-admin.js';
 import { createPool, createPostgresStore } from './database.js';
 import { createLiveService } from './realtime.js';
 import { getDoctorAuth } from './firebase-admin.js';
@@ -25,7 +26,9 @@ const accounts = createDoctorAccountStore(pool);
 const auth = getDoctorAuth();
 const profiles = createDoctorProfileStore(pool);
 const notifyEmail = createDoctorEmailNotifier();
-const notifyAppointment = createWhatsAppNotifier();
+const whatsappProvider = createWhatsAppProvider();
+const whatsapp = pool ? createWhatsAppAdmin({ pool, provider: whatsappProvider }) : null;
+const notifyAppointment = createWhatsAppNotifier({ provider: whatsappProvider, record: whatsapp?.record });
 async function notifyDoctorAppointment({ appointment }) {
   const data = await store.read();
   appointment = data.appointments.find(row => row.id === appointment.id);
@@ -41,6 +44,7 @@ app.use('/api/admin', express.json({ limit: '400kb' }), createAdminRouter({
   store,
   profiles,
   notifyAppointment,
+  whatsapp: whatsapp?.router,
   live: createLiveService(),
   accountService: createDoctorAccountService({ accounts, auth, notifyEmail }),
 }));

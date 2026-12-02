@@ -6,6 +6,7 @@ import './styles.css';
 import { AdminLiveSync } from './realtime.jsx';
 import { DoctorProfileEditor } from './profile-editor.jsx';
 import { DoctorRegistry } from './doctor-registry.jsx';
+import { WhatsAppDashboard } from './whatsapp-dashboard.jsx';
 import { LeadsDashboard } from './leads-dashboard.jsx';
 import { LeadSheet } from './lead-sheet.jsx';
 import { AdminSignIn } from './sign-in.jsx';
@@ -195,7 +196,7 @@ function App() {
           appointments={data.appointments}
           api={api}
           onRefresh={load}
-        >{feedback}</LeadSheet> : <AppointmentsDashboard
+        >{feedback}</LeadSheet> : page === 'WhatsApp' ? <WhatsAppDashboard api={api}/> : <AppointmentsDashboard
           leads={completeLeads}
           doctors={data.doctors}
           appointments={data.appointments}
