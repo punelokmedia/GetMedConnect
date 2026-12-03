@@ -28,7 +28,7 @@ const profiles = createDoctorProfileStore(pool);
 const notifyEmail = createDoctorEmailNotifier();
 const whatsappProvider = createWhatsAppProvider();
 const whatsapp = pool ? createWhatsAppAdmin({ pool, provider: whatsappProvider }) : null;
-const notifyAppointment = createWhatsAppNotifier({ provider: whatsappProvider, record: whatsapp?.record });
+const notifyAppointment = createWhatsAppNotifier({ provider: whatsappProvider });
 async function notifyDoctorAppointment({ appointment }) {
   const data = await store.read();
   appointment = data.appointments.find(row => row.id === appointment.id);

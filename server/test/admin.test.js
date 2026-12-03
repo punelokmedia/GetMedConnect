@@ -52,6 +52,17 @@ test('admin access, doctor assignment, and completed appointment conversions', a
     assert.equal(notifications.length, 2);
     assert.equal(notifications[1].event, 'status');
     assert.equal(notifications[1].appointment.status, 'Completed');
+    const pending = await request('/appointments', { leadId: lead.data.id, doctorId: doctor.data.id, location: 'Sunrise Clinic' });
+    assert.equal(pending.status, 201);
+    assert.equal(pending.data.scheduledAt, null);
+    const anotherPending = await request('/appointments', { leadId: lead.data.id, doctorId: doctor.data.id, scheduledAt: null });
+    assert.equal(anotherPending.status, 201);
+    const scheduled = await request('/appointments/' + pending.data.id, { scheduledAt: booking.scheduledAt }, 'PATCH');
+    assert.equal(scheduled.status, 200);
+    assert.equal(scheduled.data.location, 'Sunrise Clinic');
+    assert.equal(notifications.at(-1).appointment.scheduledAt, booking.scheduledAt);
+    assert.equal((await request('/appointments/' + pending.data.id, undefined, 'DELETE')).status, 200);
+    assert.equal((await request('/appointments/' + anotherPending.data.id, undefined, 'DELETE')).status, 200);
     const editedLead = await request('/leads/' + lead.data.id, { name: 'Updated Patient', source: 'Referral' }, 'PATCH');
     const followUpAt = '2027-01-20T09:00:00.000Z';
     assert.equal((await request('/lead-sheet/rows', [{ id: lead.data.id, changes: { feedback: 'Call in the morning', followUpAt } }], 'PATCH')).status, 200);

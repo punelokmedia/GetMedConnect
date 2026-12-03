@@ -12,11 +12,13 @@ const requestBody = (method, value) => ({ method, body: JSON.stringify(value) })
 const audienceName = type => type === 'doctor' ? 'Doctors' : 'Patients';
 const formatDate = value => new Date(value).toLocaleString();
 
-export function WhatsAppDashboard({ api }) {
+export function WhatsAppDashboard({ api, deliveries, setDeliveries, onClearDeliveries }) {
   const [history, setHistory] = useState({ messages: [], hasNext: false });
   const [page, setPage] = useState(1);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState('');
+  const [deliveryBusy, setDeliveryBusy] = useState(false);
+  const [deliveryError, setDeliveryError] = useState('');
   const [templates, setTemplates] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
   const [audience, setAudience] = useState('doctor');
@@ -33,6 +35,20 @@ export function WhatsAppDashboard({ api }) {
   const optedIn = contacts.filter(contact => contact.optedIn).length;
   const query = search.trim().toLowerCase();
   const visible = contacts.filter(contact => contact.name.toLowerCase().includes(query) || contact.phone.includes(query));
+  const pendingIds = deliveries.filter(row => row.messageId && ['accepted', 'queued', 'sending', 'sent', 'scheduled'].includes(row.status))
+    .map(row => row.messageId);
+
+  async function refreshDeliveries() {
+    if (!pendingIds.length) return;
+    setDeliveryBusy(true);
+    setDeliveryError('');
+    try {
+      const statuses = await api('/whatsapp/delivery-status', requestBody('POST', pendingIds));
+      setDeliveries(previous => previous.map(row => statuses[row.messageId] ? { ...row, ...statuses[row.messageId] } : row));
+      if (pendingIds.some(id => !statuses[id])) setDeliveryError('Twilio could not refresh some results. The last known statuses are shown.');
+    } catch (failure) { setDeliveryError(failure.message); }
+    finally { setDeliveryBusy(false); }
+  }
 
   async function loadHistory(nextPage, refresh = false) {
     setHistoryBusy(true);
@@ -107,13 +123,32 @@ export function WhatsAppDashboard({ api }) {
       <h1>WhatsApp</h1>
       <p>Check appointment delivery and send campaigns to opted-in contacts.</p>
     </div></div>
+    <section className="panel" aria-labelledby="appointment-delivery-title">
+      <div className="whatsapp-heading">
+        <h2 id="appointment-delivery-title">Appointment message delivery</h2>
+        <div className="whatsapp-heading">
+          <button className="secondary" disabled={deliveryBusy || !pendingIds.length} onClick={refreshDeliveries}><DashboardIcon name="refresh"/> Refresh delivery</button>
+          <button className="secondary" disabled={deliveryBusy || !deliveries.length} onClick={() => { onClearDeliveries(); setDeliveryError(''); }}>Clear results</button>
+        </div>
+      </div>
+      <p>Shows the last 20 appointment messages from this admin session. Results clear when you reload or sign out.</p>
+      {deliveryError && <p className="error" role="alert">{deliveryError}</p>}
+      {deliveries.length ? <div className="table-wrap" tabIndex={0} role="region" aria-labelledby="appointment-delivery-title">
+        <table><thead><tr>{['Recipient', 'Channel', 'Delivery', 'Time'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{deliveries.map(row => <tr key={row.id}>
+            <td><strong>{row.recipientName}</strong><small>{row.recipient}</small></td>
+            <td>{row.channel}</td>
+            <td><span className="whatsapp-status" data-status={row.status}>{statusLabels[row.status] || row.status}</span>{row.errorCode && <small>{row.errorCode}</small>}</td>
+            <td><time dateTime={row.createdAt}>{formatDate(row.createdAt)}</time></td>
+          </tr>)}</tbody></table>
+      </div> : <p role="status">No appointment messages in this session.</p>}
+    </section>
     <section className="panel" aria-labelledby="delivery-title">
       <div className="whatsapp-heading">
-        <h2 id="delivery-title">Delivery history</h2>
+        <h2 id="delivery-title">Campaign delivery history</h2>
         <button className="secondary" disabled={historyBusy} onClick={() => loadHistory(page, true)}><DashboardIcon name="refresh"/> Refresh delivery</button>
       </div>
       {historyError && <p className="error" role="alert">{historyError}</p>}
-      <p>Appointment messages are listed separately for the patient and doctor.</p>
       {history.messages.length ? <div className="table-wrap" tabIndex={0} role="region" aria-labelledby="delivery-title">
         <table><thead><tr>{['Recipient', 'Notification', 'Delivery', 'Created'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{history.messages.map(message => <tr key={message.id}>

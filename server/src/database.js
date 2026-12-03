@@ -14,7 +14,7 @@ export function createPool(connectionString = process.env.DATABASE_URL) {
 export const columns = {
   leads: ['id', 'name', 'phone', 'specialty', 'city', 'source', 'status', 'feedback', 'followUpAt', 'sheetValues', 'createdAt', 'updatedAt'],
   doctors: ['id', 'name', 'email', 'phone', 'specialty', 'city', 'registrationNumber', 'status', 'createdAt', 'updatedAt'],
-  appointments: ['id', 'leadId', 'doctorId', 'scheduledAt', 'status', 'outcome', 'notes', 'createdAt', 'updatedAt'],
+  appointments: ['id', 'leadId', 'doctorId', 'scheduledAt', 'status', 'outcome', 'notes', 'location', 'createdAt', 'updatedAt'],
 };
 const sqlName = name => name.replace(/[A-Z]/g, match => `_${match.toLowerCase()}`);
 export function selectRecords(collection) {

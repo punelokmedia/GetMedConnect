@@ -15,7 +15,7 @@ export function createDoctorAccountStore(pool) {
     async requirePasswordChange(id) { await pool.query('UPDATE gmc.doctor_accounts SET must_change_password = true, credentials_issued_at = now(), updated_at = now() WHERE doctor_id = $1', [id]); },
     async passwordChanged(id) { await pool.query('UPDATE gmc.doctor_accounts SET must_change_password = false, credentials_issued_at = now(), updated_at = now() WHERE doctor_id = $1', [id]); },
     async appointments(doctorId) {
-      return (await pool.query(`SELECT a.id, a.scheduled_at AS "scheduledAt", a.created_at AS "createdAt", a.updated_at AS "updatedAt", a.status, a.outcome, a.notes, a.doctor_feedback AS feedback, l.name AS "patientName", l.phone AS "patientPhone", l.specialty, l.city FROM gmc.appointments a JOIN gmc.leads l ON l.id = a.lead_id WHERE a.doctor_id = $1 ORDER BY a.scheduled_at DESC LIMIT 200`, [doctorId])).rows;
+      return (await pool.query(`SELECT a.id, a.scheduled_at AS "scheduledAt", a.created_at AS "createdAt", a.updated_at AS "updatedAt", a.status, a.outcome, a.notes, a.doctor_feedback AS feedback, l.name AS "patientName", l.phone AS "patientPhone", l.specialty, l.city FROM gmc.appointments a JOIN gmc.leads l ON l.id = a.lead_id WHERE a.doctor_id = $1 ORDER BY a.scheduled_at DESC NULLS LAST, a.created_at DESC LIMIT 200`, [doctorId])).rows;
     },
     async saveFeedback(doctorId, id, feedback) {
       return (await pool.query('UPDATE gmc.appointments SET doctor_feedback = $3, updated_at = now() WHERE doctor_id = $1 AND id = $2 RETURNING doctor_feedback AS feedback', [doctorId, id, feedback])).rows[0];

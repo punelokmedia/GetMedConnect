@@ -23,6 +23,6 @@ Indian mobile numbers are normalized to +91. Numbers outside India need their in
 
 ## Admin delivery history and campaigns
 
-Apply migration `011_whatsapp_messaging.sql` through the server migration runner before deploying the updated API and admin frontend. The **WhatsApp** page records patient and doctor results for appointment sends made after deployment. **Refresh delivery** fetches Twilio's latest status for the visible messages.
+The **WhatsApp** page shows the latest 20 appointment message results from the current admin session, including WhatsApp and SMS for each recipient. **Refresh delivery** checks Twilio for pending messages. **Clear results**, reloading the app, and signing out clear the appointment results. Deploy the API that stops writing appointment history before applying migration `014_clear_appointment_delivery_history.sql` to remove previously stored appointment delivery rows.
 
-Marketing campaigns use approved templates in the Marketing category and contacts with a recorded WhatsApp marketing opt-in. Record opt-outs in the same page. The campaign stores one message per distinct phone number. Keep the page open during dispatch, or use **Resume dispatch** to continue the pending recipients after leaving the page. Check delivery history for the outcome of each send.
+Apply migration `011_whatsapp_messaging.sql` for marketing campaigns. Campaigns use approved templates in the Marketing category and contacts with a recorded WhatsApp marketing opt-in. Record opt-outs in the same page. The campaign stores one message per distinct phone number. Keep the page open during dispatch, or use **Resume dispatch** to continue the pending recipients after leaving the page. Check campaign delivery history for the outcome of each send.

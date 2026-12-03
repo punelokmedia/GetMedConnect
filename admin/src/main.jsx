@@ -52,6 +52,7 @@ function App() {
   const [page, setPage] = useState('Overview');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [deliveries, setDeliveries] = useState([]);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(null);
   const [editingRecord, setEditingRecord] = useState(null);
@@ -81,6 +82,7 @@ function App() {
     writeSessionToken('');
     setToken('');
     setSignedIn(false);
+    setDeliveries([]);
     setData(empty);
     setError('');
     setNotice('');
@@ -93,6 +95,19 @@ function App() {
     if (result.whatsapp) {
       const label = status => ({ accepted: 'queued for sending', not_configured: 'not configured', failed: 'could not be sent' }[status] || status);
       const { patient, doctor, sms } = result.whatsapp;
+      const createdAt = new Date().toISOString();
+      const messages = [['WhatsApp', { patient, doctor }], ...(sms ? [['SMS', sms]] : [])]
+        .flatMap(([channel, recipients]) => Object.entries(recipients).map(([recipient, delivery]) => ({
+          id: crypto.randomUUID(),
+          channel,
+          recipient,
+          recipientName: recipient === 'patient' ? leadName(result.leadId) : doctorName(result.doctorId),
+          createdAt,
+          messageId: delivery.messageId,
+          status: delivery.deliveryStatus || delivery.status,
+          errorCode: delivery.errorCode ?? delivery.reason,
+        })));
+      setDeliveries(previous => [...messages, ...previous].slice(0, 20));
       const smsNotice = sms ? ` SMS for patient ${label(sms.patient.status)} and doctor ${label(sms.doctor.status)}.` : '';
       setNotice(`Appointment saved. WhatsApp for patient ${label(patient.status)} and doctor ${label(doctor.status)}.${smsNotice}`);
     }
@@ -103,7 +118,7 @@ function App() {
   async function save(event) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    if (fields.scheduledAt) fields.scheduledAt = new Date(fields.scheduledAt).toISOString();
+    if (Object.hasOwn(fields, 'scheduledAt')) fields.scheduledAt = fields.scheduledAt ? new Date(fields.scheduledAt).toISOString() : null;
     if (Object.hasOwn(fields, 'followUpAt')) {
       fields.followUpAt = fields.followUpAt ? new Date(fields.followUpAt).toISOString() : null;
     }
@@ -198,7 +213,8 @@ function App() {
           appointments={data.appointments}
           api={api}
           onRefresh={load}
-        >{feedback}</LeadSheet> : page === 'WhatsApp' ? <WhatsAppDashboard api={api}/> : <AppointmentsDashboard
+        >{feedback}</LeadSheet> : page === 'WhatsApp' ? <WhatsAppDashboard api={api} deliveries={deliveries} setDeliveries={setDeliveries}
+          onClearDeliveries={() => { setDeliveries([]); setNotice(''); }}/> : <AppointmentsDashboard
           leads={completeLeads}
           doctors={data.doctors}
           appointments={data.appointments}
@@ -208,10 +224,11 @@ function App() {
           busy={busy}
           onRefresh={() => perform(load)}
           onCreate={createAppointment}
+          onEditTime={row => { setEditingRecord(row); setForm('appointments'); }}
           onUpdate={update}
           onDelete={remove}
           liveStatus={liveSync}
-        >{feedback}</AppointmentsDashboard>}</section></main><AdminAccount mobile onSignOut={signOut}/>{editingDoctor && <DoctorProfileEditor doctorId={editingDoctor} api={api} onClose={() => setEditingDoctor(null)} onSaved={load}/>}{form && <div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true" aria-labelledby="form-title"><div className="toolbar"><h2 id="form-title">{editingRecord ? (form === 'doctors' ? 'Edit doctor' : 'Edit lead') : page === 'Doctors' ? 'Register doctor' : collection === 'leads' ? 'Add lead' : 'Create appointment'}</h2><button className="secondary" onClick={() => setForm(null)} aria-label="Close form">✕</button></div><form onSubmit={save}>{form === 'appointments' ? <><label>Patient lead<select name="leadId" required><option value="">Select a lead</option>{completeLeads.map(r => <option value={r.id} key={r.id}>{r.name} · {r.phone}</option>)}</select></label><label>Doctor<select name="doctorId" required><option value="">Select an active doctor</option>{data.doctors.filter(r => r.status === 'Active').map(r => <option value={r.id} key={r.id}>{r.name} · {r.specialty}</option>)}</select></label>{field('scheduledAt', 'Appointment date and time (your local timezone)', 'datetime-local')}<label>Coordination notes<textarea name="notes" maxLength={1000} placeholder="Optional coordination details"/></label></> : <>{field('name', form === 'doctors' ? 'Doctor name' : 'Patient name')}{field('phone', 'Phone', 'tel')}{form === 'doctors' && field('email', 'Doctor email (optional)', 'email', false)}{field('specialty', form === 'leads' ? 'Treatment' : 'Specialty')}{field('city', 'City')}{form === 'doctors' ? field('registrationNumber', 'Medical registration number (enter NA if unknown)') : <>
+        >{feedback}</AppointmentsDashboard>}</section></main><AdminAccount mobile onSignOut={signOut}/>{editingDoctor && <DoctorProfileEditor doctorId={editingDoctor} api={api} onClose={() => setEditingDoctor(null)} onSaved={load}/>}{form && <div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true" aria-labelledby="form-title"><div className="toolbar"><h2 id="form-title">{editingRecord ? (form === 'appointments' ? 'Edit appointment time' : form === 'doctors' ? 'Edit doctor' : 'Edit lead') : page === 'Doctors' ? 'Register doctor' : collection === 'leads' ? 'Add lead' : 'Create appointment'}</h2><button className="secondary" onClick={() => setForm(null)} aria-label="Close form">✕</button></div><form onSubmit={save}>{form === 'appointments' ? editingRecord ? <label>Appointment date and time (optional)<input name="scheduledAt" type="datetime-local" defaultValue={localDateTime(editingRecord.scheduledAt)}/></label> : <><label>Patient lead<select name="leadId" required><option value="">Select a lead</option>{completeLeads.map(r => <option value={r.id} key={r.id}>{r.name} · {r.phone}</option>)}</select></label><label>Doctor<select name="doctorId" required><option value="">Select an active doctor</option>{data.doctors.filter(r => r.status === 'Active').map(r => <option value={r.id} key={r.id}>{r.name} · {r.specialty}</option>)}</select></label>{field('scheduledAt', 'Appointment date and time (optional, your local timezone)', 'datetime-local', false)}{field('location', 'Appointment location (sent to patient by SMS)')}<label>Coordination notes<textarea name="notes" maxLength={1000} placeholder="Optional coordination details"/></label></> : <>{field('name', form === 'doctors' ? 'Doctor name' : 'Patient name')}{field('phone', 'Phone', 'tel')}{form === 'doctors' && field('email', 'Doctor email (optional)', 'email', false)}{field('specialty', form === 'leads' ? 'Treatment' : 'Specialty')}{field('city', 'City')}{form === 'doctors' ? field('registrationNumber', 'Medical registration number (enter NA if unknown)') : <>
   {field('source', 'Lead source')}
   <label>Patient details<textarea name="feedback" maxLength={1000} defaultValue={editingRecord?.feedback ?? ''}/></label>
   <label>Follow-up date and time (optional)<input name="followUpAt" type="datetime-local" defaultValue={localDateTime(editingRecord?.followUpAt)}/></label>

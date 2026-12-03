@@ -11,10 +11,12 @@ for (const [collection, keys] of Object.entries(columns)) {
   const ids = new Set();
   for (const row of local[collection]) {
     if (collection === 'leads' && row.feedback === undefined) row.feedback = '';
+    if (collection === 'appointments' && row.location === undefined) row.location = '';
     z.uuid().parse(row.id);
     if (ids.has(row.id)) throw new Error(`Duplicate ID in ${collection}.`);
     ids.add(row.id);
     for (const key of keys) {
+      if (key === 'scheduledAt' && collection === 'appointments' && row[key] === null) continue;
       if (row[key] === undefined || row[key] === null) throw new Error(`Missing ${collection}.${key}.`);
     }
   }

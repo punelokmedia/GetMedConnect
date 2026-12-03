@@ -25,13 +25,16 @@ function delivery(result) {
 
 export function createWhatsAppAdmin({ pool, provider }) {
   const router = express.Router();
-  async function record({ appointment, patient, doctor, event, patientResult, doctorResult }) {
-    const values = [['patient', patient, patientResult], ['doctor', doctor, doctorResult]]
-      .flatMap(([type, recipient, result]) => [randomUUID(), appointment.id, event || 'booking', type, recipient?.name || 'Unknown', phoneFor(recipient?.phone), ...delivery(result)]);
-    await pool.query(`INSERT INTO gmc.whatsapp_messages
-      (id, appointment_id, event, recipient_type, recipient_name, phone, message_sid, status, error_code)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9),($10,$11,$12,$13,$14,$15,$16,$17,$18)`, values);
-  }
+
+  router.post('/delivery-status', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const parsed = z.array(z.string().regex(/^(SM|MM)[0-9a-f]{32}$/i)).max(batchSize).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid delivery status request.' });
+    const statuses = await Promise.all([...new Set(parsed.data)].map(async sid => [
+      sid, await provider.status(sid).catch(() => null),
+    ]));
+    res.json(Object.fromEntries(statuses));
+  });
 
   async function contacts(type) {
     const table = type === 'doctor' ? 'doctors' : 'leads';
@@ -51,7 +54,8 @@ export function createWhatsAppAdmin({ pool, provider }) {
     if (!Number.isSafeInteger(page) || page < 1 || page > 10000) return res.status(400).json({ error: 'Invalid history page.' });
     const { rows } = await pool.query(`SELECT id, appointment_id, campaign_id, event, recipient_type, recipient_name,
         phone, message_sid, status, error_code, created_at
-      FROM gmc.whatsapp_messages ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`, [batchSize + 1, (page - 1) * batchSize]);
+      FROM gmc.whatsapp_messages WHERE campaign_id IS NOT NULL
+      ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`, [batchSize + 1, (page - 1) * batchSize]);
     const messages = rows.slice(0, batchSize);
     if (req.query.refresh === '1') {
       await Promise.all(messages.filter(row => row.message_sid && [...pendingStatuses, 'delivered'].includes(row.status)).map(async row => {
@@ -137,5 +141,5 @@ export function createWhatsAppAdmin({ pool, provider }) {
     const { rows: [remaining] } = await pool.query("SELECT count(*)::int AS pending FROM gmc.whatsapp_messages WHERE campaign_id=$1 AND status='campaign_pending'", [id.data]);
     res.json(remaining);
   });
-  return { router, record };
+  return { router };
 }

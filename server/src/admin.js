@@ -17,7 +17,14 @@ const leadSchema = z.object({
   followUpAt: z.iso.datetime({ offset: true }).nullable().optional(),
 });
 export const doctorSchema = z.object({ name: text, email: z.union([z.email(), z.literal('')]).default(''), phone, specialty: text, city: text, registrationNumber: text, status: z.enum(['Pending', 'Active', 'Inactive']).default('Pending') });
-const appointmentSchema = z.object({ leadId: text, doctorId: text, scheduledAt: z.iso.datetime({ offset: true }), status: z.enum(['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No-show']).default('Scheduled'), outcome: z.enum(['Pending', 'Converted', 'Not converted']).default('Pending'), notes: z.string().trim().max(1000).default('') });
+const appointmentSchema = z.object({ location: z.string().trim().max(200), leadId: text, doctorId: text, scheduledAt: z.iso.datetime({ offset: true }).nullable(), status: z.enum(['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No-show']), outcome: z.enum(['Pending', 'Converted', 'Not converted']), notes: z.string().trim().max(1000) });
+const newAppointmentSchema = appointmentSchema.extend({
+  location: appointmentSchema.shape.location.default(''),
+  scheduledAt: appointmentSchema.shape.scheduledAt.default(null),
+  status: appointmentSchema.shape.status.default('Scheduled'),
+  outcome: appointmentSchema.shape.outcome.default('Pending'),
+  notes: appointmentSchema.shape.notes.default(''),
+});
 const leadComplete = lead => Boolean(lead?.name && lead.phone && lead.specialty && lead.city);
 const sheetValueKey = /^extra\d+$/;
 const sheetChanges = leadSchema.extend({
@@ -170,7 +177,8 @@ export function createAdminRouter({ store, token, live = null, accountService = 
   });
   for (const [collection, schema] of Object.entries({ leads: leadSchema, doctors: doctorSchema, appointments: appointmentSchema })) {
     for (const method of ['post', 'patch']) router[method](`/${collection}${method === 'patch' ? '/:id' : ''}`, async (req, res) => {
-      const parsed = (method === 'patch' ? schema.partial() : schema).safeParse(req.body);
+      const inputSchema = method === 'patch' ? schema.partial() : collection === 'appointments' ? newAppointmentSchema : schema;
+      const parsed = inputSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: 'Check the record fields.', fields: parsed.error.flatten().fieldErrors });
       try {
         let notification;
@@ -191,7 +199,7 @@ export function createAdminRouter({ store, token, live = null, accountService = 
             if (!doctor || !leadComplete(patient)) throw new Error('Select a complete lead and an existing doctor.');
             if (['Scheduled', 'Confirmed'].includes(record.status) && doctor.status !== 'Active') throw new Error('Appointments require an active doctor.');
             if (record.outcome !== 'Pending' && record.status !== 'Completed') throw new Error('Complete the appointment before recording conversion.');
-            if (['Scheduled', 'Confirmed'].includes(record.status) && data.appointments.some(row => row.id !== record.id && row.doctorId === record.doctorId && row.scheduledAt === record.scheduledAt && ['Scheduled', 'Confirmed'].includes(row.status))) throw new Error('The doctor already has an appointment at this time.');
+            if (record.scheduledAt && ['Scheduled', 'Confirmed'].includes(record.status) && data.appointments.some(row => row.id !== record.id && row.doctorId === record.doctorId && row.scheduledAt === record.scheduledAt && ['Scheduled', 'Confirmed'].includes(row.status))) throw new Error('The doctor already has an appointment at this time.');
             if (existing && existing.status !== record.status) {
               notification = { event: 'status', appointment: { ...record }, patient: { ...patient }, doctor: { ...doctor } };
             }

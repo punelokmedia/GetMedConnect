@@ -75,6 +75,45 @@ test('booking SMS reuses the text templates with SMS addresses and per-recipient
   assert.equal(sms.length, 2);
 });
 
+test('booking SMS sends the location to the patient and the patient name to the doctor', async () => {
+  const calls = [];
+  const patientTemplate = 'HX' + 'd'.repeat(32);
+  const doctorTemplate = 'HX' + 'e'.repeat(32);
+  const provider = {
+    send: async () => ({ status: 'accepted' }),
+    sendSms: async (...args) => { calls.push(args); return { status: 'accepted' }; },
+  };
+  const notify = createWhatsAppNotifier({
+    env: { ...env, SMS_PATIENT_BOOKING_LOCATION_TEMPLATE: patientTemplate, SMS_DOCTOR_BOOKING_TEMPLATE: doctorTemplate },
+    provider,
+  });
+  const result = await notify({ ...payload, appointment: { ...payload.appointment, location: 'Clinic A\nSecond floor', notes: 'Internal note' } });
+  assert.equal(result.sms.patient.status, 'accepted');
+  assert.equal(result.sms.doctor.status, 'accepted');
+  const when = calls[0][2][1];
+  assert.match(when, /2:30 pm IST/i);
+  assert.deepEqual(calls, [
+    [payload.patient.phone, patientTemplate, { 1: when, 2: 'Clinic A Second floor', 3: 'Patient', 4: 'Doctor' }],
+    [payload.doctor.phone, doctorTemplate, { 1: when, 2: 'Patient' }],
+  ]);
+  calls.length = 0;
+  await notify({ ...payload, appointment: { ...payload.appointment, scheduledAt: null, location: 'Clinic A' } });
+  assert.equal(calls[0][2][1], 'a date and time to be confirmed');
+  assert.equal(calls[1][2][1], 'a date and time to be confirmed');
+});
+
+test('SMS delivery can be checked with an SMS-only sender configuration', async () => {
+  const sid = 'SM' + 'e'.repeat(32);
+  const provider = createWhatsAppProvider({
+    env: { ...env, TWILIO_WHATSAPP_FROM: '', TWILIO_SMS_MESSAGING_SERVICE_SID: 'MG' + 'a'.repeat(32) },
+    fetchImpl: async url => {
+      assert.ok(url.endsWith(`/Messages/${sid}.json`));
+      return { ok: true, json: async () => ({ status: 'undelivered', error_code: 30007 }) };
+    },
+  });
+  assert.deepEqual(await provider.status(sid), { status: 'undelivered', errorCode: 30007 });
+});
+
 test('campaign picker only accepts approved marketing templates from Twilio', async () => {
   const makeTemplate = (category, status) => ({
     sid: 'HX' + 'a'.repeat(32), friendly_name: category, approval_requests: { category, status },

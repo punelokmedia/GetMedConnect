@@ -7,7 +7,7 @@ const columns = ['Patient', 'Assigned doctor', 'Appointment time', 'Status', 'Co
 
 export function AppointmentsDashboard({
   leads, doctors, appointments, statuses, leadName, doctorName, busy,
-  onRefresh, onCreate, onUpdate, onDelete, liveStatus, children,
+  onRefresh, onCreate, onEditTime, onUpdate, onDelete, liveStatus, children,
 }) {
   const [days, setDays] = useState('30');
   const [search, setSearch] = useState('');
@@ -17,7 +17,7 @@ export function AppointmentsDashboard({
     appointment,
     patient: leadName(appointment.leadId),
     doctor: doctorName(appointment.doctorId),
-    scheduled: new Date(appointment.scheduledAt).toLocaleString(),
+    scheduled: appointment.scheduledAt ? new Date(appointment.scheduledAt).toLocaleString() : 'To be confirmed',
   })).filter(({ appointment, patient, doctor, scheduled }) =>
     (!status || appointment.status === status) &&
     [patient, doctor, scheduled, ...Object.values(appointment)].join(' ').toLowerCase().includes(query)
@@ -44,7 +44,7 @@ export function AppointmentsDashboard({
           <tbody role="rowgroup">{rows.map(({ appointment, patient, doctor, scheduled }) => <tr role="row" key={appointment.id}>
             <td role="cell" data-label="Patient"><strong>{patient}</strong>{appointment.notes && <small>{appointment.notes}</small>}</td>
             <td role="cell" data-label="Doctor">{doctor}</td>
-            <td role="cell" data-label="Appointment time"><time dateTime={appointment.scheduledAt}>{scheduled}</time></td>
+            <td role="cell" data-label="Appointment time">{appointment.scheduledAt ? <time dateTime={appointment.scheduledAt}>{scheduled}</time> : scheduled}{appointment.location && <small>{appointment.location}</small>}</td>
             <td role="cell" data-label="Status"><select aria-label={`Status for ${patient}`} value={appointment.status} disabled={busy} onChange={event => {
               const status = event.target.value;
               onUpdate(appointment.id, status === 'Completed' ? { status } : { status, outcome: 'Pending' });
@@ -53,7 +53,7 @@ export function AppointmentsDashboard({
               {outcomes.map(value => <option key={value}>{value}</option>)}
             </select></td>
             <td role="cell" className="appointment-feedback" data-label="Doctor feedback">{appointment.doctorFeedback || '—'}</td>
-            <td role="cell"><button className="danger" aria-label={`Delete appointment for ${patient}`} disabled={busy} onClick={() => onDelete(appointment)}>Delete</button></td>
+            <td role="cell"><button className="secondary" disabled={busy} onClick={() => onEditTime(appointment)}>Edit time</button> <button className="danger" aria-label={`Delete appointment for ${patient}`} disabled={busy} onClick={() => onDelete(appointment)}>Delete</button></td>
           </tr>)}</tbody>
         </table>
       </div>

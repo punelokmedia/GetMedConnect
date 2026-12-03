@@ -8,4 +8,16 @@ See WHATSAPP.md for Twilio setup. Status updates use approved `WHATSAPP_PATIENT_
 
 Failures and missing configuration do not roll back successful account or appointment changes. Provider calls time out after ten seconds. Accepted indicates provider acceptance, not delivery. There is no durable retry queue; verify provider delivery before resending.
 
+## Appointment booking SMS
+
+Apply migration `012_appointment_location.sql` before deploying the API that reads the new field. The admin booking form requires an appointment location, such as a clinic address or a map link. Use separate Twilio `twilio/text` Content Templates for the patient and doctor and set these variables in the API environment.
+
+| Variable | Value |
+|---|---|
+| `TWILIO_SMS_MESSAGING_SERVICE_SID` | Messaging Service SID (`MG…`) with an SMS sender |
+| `SMS_PATIENT_BOOKING_LOCATION_TEMPLATE` | Content SID (`HX…`) for a message such as “Your GetMedConnect appointment is on {{1}} at {{2}}. Patient: {{3}}. Doctor: {{4}}. Please arrive on time.” |
+| `SMS_DOCTOR_BOOKING_TEMPLATE` | Content SID (`HX…`) for a message such as “GetMedConnect appointment on {{1}} with patient {{2}}.” |
+
+Variable 1 is the appointment date and time in IST for both recipients. For the patient SMS, variables 2, 3 and 4 are the admin-entered location, patient name and doctor name. For the doctor SMS, variable 2 is the patient name. `SMS_PATIENT_BOOKING_TEMPLATE` remains the optional one-variable template for bookings created without a location.
+
 This application has enquiries and appointments, not customer registration or commerce orders. Doctor registration and resets generate passwords exceeding 12 characters; doctor password replacement/change uses an 8-128 character rule. Inputs below eight characters display `Password must contain at least 8 characters.` on client and server. Configure Firebase's password policy to match the application's eight-character minimum.
