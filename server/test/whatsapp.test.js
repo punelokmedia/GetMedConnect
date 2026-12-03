@@ -52,6 +52,29 @@ test('reference-free patient booking sends only the date to the replacement temp
   assert.equal(calls[1][2][2], payload.appointment.id);
 });
 
+test('booking SMS reuses the text templates with SMS addresses and per-recipient results', async () => {
+  const patientTemplate = 'HX' + 'd'.repeat(32);
+  const service = 'MG' + 'a'.repeat(32);
+  const sms = [];
+  const notify = createWhatsAppNotifier({
+    env: { ...env, TWILIO_SMS_MESSAGING_SERVICE_SID: service, SMS_PATIENT_BOOKING_TEMPLATE: patientTemplate },
+    fetchImpl: async (_url, { body }) => {
+      if (body.has('MessagingServiceSid')) sms.push(body);
+      return { ok: true, json: async () => ({ sid: 'SMmessage', status: 'queued' }) };
+    },
+  });
+  const result = await notify(payload);
+  assert.deepEqual(sms.map(body => body.get('To')), ['+919876543210', '+919876543211']);
+  assert.deepEqual(sms.map(body => body.get('ContentSid')), [patientTemplate, env.WHATSAPP_DOCTOR_TEMPLATE]);
+  assert.ok(sms.every(body => body.get('MessagingServiceSid') === service && !body.has('From')));
+  assert.deepEqual(Object.keys(JSON.parse(sms[0].get('ContentVariables'))), ['1']);
+  assert.equal(JSON.parse(sms[1].get('ContentVariables'))[2], payload.appointment.id);
+  assert.equal(result.sms.patient.status, 'accepted');
+  assert.equal(result.sms.doctor.status, 'accepted');
+  await notify({ ...payload, event: 'status' });
+  assert.equal(sms.length, 2);
+});
+
 test('campaign picker only accepts approved marketing templates from Twilio', async () => {
   const makeTemplate = (category, status) => ({
     sid: 'HX' + 'a'.repeat(32), friendly_name: category, approval_requests: { category, status },

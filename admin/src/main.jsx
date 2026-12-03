@@ -92,7 +92,9 @@ function App() {
     const result = await adminRequest(token, path, options);
     if (result.whatsapp) {
       const label = status => ({ accepted: 'queued for sending', not_configured: 'not configured', failed: 'could not be sent' }[status] || status);
-      setNotice(`Appointment saved. WhatsApp — Customer: ${label(result.whatsapp.patient.status)}; Doctor: ${label(result.whatsapp.doctor.status)}.`);
+      const { patient, doctor, sms } = result.whatsapp;
+      const smsNotice = sms ? ` SMS for patient ${label(sms.patient.status)} and doctor ${label(sms.doctor.status)}.` : '';
+      setNotice(`Appointment saved. WhatsApp for patient ${label(patient.status)} and doctor ${label(doctor.status)}.${smsNotice}`);
     }
     return result;
   }

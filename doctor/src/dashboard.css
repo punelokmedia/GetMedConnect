@@ -360,14 +360,101 @@ body:has(.mint-workspace) { background: #fdfdfd; }
   .mint-care-page .mint-main > .mint-care-account { display: flex; }
   .mint-care-account .mint-button { flex: 1 1 130px; padding-inline: 10px; font-size: 12px; }
 
-  .mint-care-page-spaced { background: #f9fbfa; }
-  .mint-care-page-spaced .mint-shell { padding-bottom: 22px; }
-  .mint-care-page-spaced .mint-care-intro { margin-bottom: 34px; }
-  .mint-care-page-spaced .mint-layout { gap: 36px; }
-  .mint-connections-page .mint-footer-inner { width: calc(100% - 40px); padding: 32px 0 24px; }
-  .mint-connections-page .mint-footer-grid { gap: 24px 16px; }
-  .mint-connections-page .mint-footer-grid > :first-child { padding-bottom: 20px; border-bottom: 1px solid #ffffff40; }
-  .mint-connections-page .mint-footer-logo { width: 152px; min-height: 44px; display: grid; align-items: center; }
-  .mint-connections-page .mint-footer-grid > :last-child { grid-column: 1 / -1; padding-top: 18px; border-top: 1px solid #ffffff40; }
-  .mint-connections-page .mint-copyright { margin-top: 24px; border-color: #ffffff40; text-align: center; }
+}
+
+.mint-outcomes-limit { margin: 12px 0 0; color: #546780; font-size: 11px; line-height: 1.5; }
+.mint-outcomes-support { display: flex; align-items: flex-start; gap: 10px; width: 100%; margin-top: 20px; padding: 12px; border: 0; border-radius: 12px; background: white; color: var(--ink); font-size: 12px; line-height: 1.35; text-align: left; }
+.mint-outcomes-support svg { width: 16px; height: 16px; color: var(--mint); }
+.mint-outcomes-support:hover { background: #edf6f3; }
+
+@media (max-width: 700px) {
+  .mint-outcomes-page { background: #fdfdfd; }
+  .mint-outcomes-page .mint-care-intro h1 { font-size: 21px; margin-bottom: 10px; }
+  .mint-outcomes-page .mint-care-intro { margin-bottom: 30px; }
+  .mint-outcomes-page .mint-stats { margin-bottom: 32px; }
+  .mint-outcomes-page .mint-stat { border: 1px solid #d8e2e3; box-shadow: 0 1px 3px #0005; }
+  .mint-outcomes-page .mint-stat > svg { width: 18px; height: 18px; }
+  .mint-outcomes-page .mint-stat.clock > svg { color: #a96300; }
+  .mint-outcomes-page .mint-section-heading p { margin-bottom: 12px; color: #546780; }
+  .mint-outcomes-page .mint-empty { border: 1px solid #d8e0eb; box-shadow: 0 1px 3px #0005; }
+  .mint-outcomes-page .mint-empty img { width: 36px; }
+  .mint-outcomes-page .mint-profile { box-shadow: 0 1px 3px #0005; }
+  .mint-outcomes-page .mint-main > .mint-care-account { margin-top: 36px; }
+  .mint-outcomes-page .mint-care-account .mint-button { min-height: 39px; box-shadow: 0 1px 3px #0005; }
+  .mint-outcomes-page .mint-footer { display: none; }
+}
+
+.mint-assigned > header { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.mint-assigned h1 { margin: 0 0 8px; font-size: clamp(21px, 3vw, 30px); letter-spacing: -.03em; }
+.mint-assigned > header p { margin: 0; color: var(--ink); font-size: 13px; line-height: 1.4; }
+.mint-assigned-search { display: flex; gap: 10px; margin-bottom: 12px; }
+.mint-assigned-search > label, .mint-assigned-filter summary { display: flex; align-items: center; min-height: 40px; border: 1px solid #bcbebf; border-radius: 13px; background: white; }
+.mint-assigned-search > label { flex: 1; min-width: 0; padding: 0 12px; gap: 8px; color: #667085; }
+.mint-assigned-search > label:focus-within { outline: 2px solid #027a61; outline-offset: 1px; }
+.mint-assigned-search input { min-width: 0; width: 100%; border: 0; outline: 0; padding: 7px 0; background: transparent; color: #172033; font: inherit; font-size: 13px; }
+.mint-assigned-search svg { width: 16px; height: 16px; }
+.mint-assigned-filter { position: relative; }
+.mint-assigned-filter summary { position: relative; justify-content: center; width: 40px; cursor: pointer; }
+.mint-assigned-filter summary span { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #009c76; }
+.mint-assigned-filter label { position: absolute; z-index: 2; top: calc(100% + 6px); right: 0; display: grid; gap: 6px; min-width: 165px; padding: 12px; border: 1px solid #d0d5dd; border-radius: 12px; background: white; box-shadow: 0 3px 10px #15213320; font-size: 13px; }
+.mint-assigned-filter select { font: inherit; padding: 6px; }
+.mint-assigned-list { display: grid; gap: 12px; padding: 10px 20px; border-radius: 23px; background: #edf2f8; }
+.mint-assigned-card { --status-ink: #ae2020; --status-bg: #fff0f0; min-width: 0; background: white; border: 1px solid #e1e6ec; border-radius: 16px; box-shadow: 0 1px 3px #0007; color: #172033; }
+.mint-assigned-card.green { --status-ink: #007c61; --status-bg: #e9fbf3; }
+.mint-assigned-card.blue { --status-ink: #006da8; --status-bg: #e8f7ff; }
+.mint-assigned-card.amber { --status-ink: #895600; --status-bg: #fff7e6; }
+.mint-assigned-card summary { display: block; padding: 14px; cursor: pointer; }
+.mint-assigned summary::-webkit-details-marker { display: none; }
+.mint-assigned-person { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.mint-assigned-person strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
+.mint-assigned-person small { display: block; margin-top: 2px; color: var(--ink); font-size: 13px; }
+.mint-assigned-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--status-bg); color: var(--status-ink); }
+.mint-assigned-avatar svg { width: 21px; height: 21px; }
+.mint-assigned-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 20px; background: var(--status-bg); color: var(--status-ink); box-shadow: 0 1px 3px #0006; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.mint-assigned-status svg, .mint-assigned-meta svg { width: 13px; height: 13px; }
+.mint-assigned-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; margin-top: 12px; padding-top: 11px; border-top: 1px solid #d6dbe0; font-size: 12px; }
+.mint-assigned-meta > span, .mint-assigned-meta time { display: inline-flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+.mint-assigned-meta time small { display: block; color: var(--ink); font-size: 11px; }
+.mint-assigned-meta > svg { margin-left: auto; }
+.mint-assigned-card[open] .mint-assigned-meta > svg { transform: rotate(90deg); }
+.mint-assigned-detail { padding: 0 14px 14px; }
+.mint-assigned-detail .mint-notes { margin: 12px 0; }
+
+.mint-notifications > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px; margin-bottom: 24px; }
+.mint-notifications h1 { margin: 0 0 7px; font-size: clamp(21px, 3vw, 30px); letter-spacing: -.03em; }
+.mint-notifications > header p { margin: 0; color: #546780; font-size: 13px; line-height: 1.35; }
+.mint-notifications-back { display: grid; place-items: center; width: 24px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--mint); }
+.mint-notification-filters { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px 18px; }
+.mint-notification-filters button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 6px 13px; border: 1px solid #c9d0d8; border-radius: 24px; background: white; color: var(--ink); font-size: 13px; }
+.mint-notification-filters button[aria-pressed='true'] { background: var(--mint); border-color: var(--mint); color: white; }
+.mint-notification-filters button span { display: grid; place-items: center; min-width: 20px; padding: 2px 4px; border-radius: 20px; background: #eef2f6; color: #344054; font-size: 11px; font-weight: 700; }
+.mint-notification-actions { display: flex; justify-content: flex-end; margin: -8px 0 12px; }
+.mint-notification-group { display: grid; gap: 10px; margin-bottom: 18px; background: #e2f4ee; }
+.mint-notification-group.yesterday { background: #fdf7e3; }
+.mint-notification-group h2 { margin: 0; padding: 7px 16px 4px; font-size: 16px; }
+.mint-notification-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 112px; padding: 15px 16px; border: 1px solid #d6dce3; border-radius: 16px; background: white; color: #172033; text-align: left; box-shadow: 0 1px 3px #0006; }
+.mint-notification-card:hover { background: #f8fafc; }
+.mint-notification-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; background: #dff4eb; color: #007c61; }
+.mint-notification-icon.appointment { background: #e5efff; color: #245be2; }
+.mint-notification-copy { display: grid; gap: 4px; }
+.mint-notification-copy strong { font-size: 15px; }
+.mint-notification-copy > span { color: #344660; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.mint-notification-copy time { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; color: #546780; font-size: 11px; }
+.mint-notification-copy time svg { width: 13px; height: 13px; }
+.mint-notification-card > svg { width: 14px; height: 14px; color: #637997; }
+
+@media (max-width: 700px) {
+  .mint-connections-page { background: white; }
+  .mint-connections-page .mint-shell { width: 100%; padding: 0 0 16px; }
+  .mint-connections-page .mint-main { padding-top: 22px; }
+  .mint-assigned > header, .mint-assigned-search { margin-inline: 20px; }
+  .mint-assigned > header .mint-toolbar, .mint-connections-page .mint-footer { display: none; }
+  .mint-notifications > header { grid-template-columns: auto minmax(0, 1fr); }
+  .mint-notifications > header .mint-toolbar, .mint-notifications-page .mint-footer { display: none; }
+}
+
+@media (max-width: 360px) {
+  .mint-assigned-list { padding-inline: 12px; }
+  .mint-assigned-person { gap: 8px; }
+  .mint-assigned-status { padding-inline: 7px; }
 }

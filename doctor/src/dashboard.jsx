@@ -24,19 +24,23 @@ const paths = {
   chart: 'M5 21V12m7 9V7m7 14V3',
   menu: 'M3 6h18M3 12h18M3 18h18',
   close: 'm6 6 12 12M18 6 6 18',
+  search: 'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  filter: 'M3 4h18v3l-7 7v5l-4 2v-7L3 7Z',
+  chevron: 'm9 5 7 7-7 7',
+  back: 'M20 12H4m7-7-7 7 7 7',
+  userAdd: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m11-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm6 1v6m-3-3h6',
 };
 export function Icon({ name, ...props }) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}><path d={paths[name] || paths.user}/></svg>; }
 
 const brand = '/login/brand.svg';
 const clientUrl = (import.meta.env.VITE_CLIENT_URL || (import.meta.env.DEV ? 'http://127.0.0.1:5173' : '')).replace(/\/$/, '');
 const nav = [
-  ['Dashboard', 'grid'], ['Doctor Profile', 'user'], ['Appointments', 'calendar'],
-  ['Patient Connections', 'people'], ['Outcomes', 'chart'],
+  ['Dashboard', 'grid'], ['Doctor Profile', 'user'],
+  ['Assigned Patients', 'people'], ['Outcomes', 'chart'],
 ];
 const quickActions = [
   ['Update Profile', 'user', 'Doctor Profile'],
-  ['Manage Appointments', 'manage', 'Appointments'],
-  ['View Patient Connections', 'people', 'Patient Connections'],
+  ['View Assigned Patients', 'people', 'Assigned Patients'],
 ];
 const publicLinks = [
   ['Home', '/'], ['Find Healthcare', '/#specialties'], ['How It Works', '/#how-it-works'],
@@ -135,27 +139,127 @@ function OutcomeField({ row, onSave }) {
   </div>;
 }
 
+const patientDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const patientTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
+function patientStatus(row) {
+  if (row.outcome === 'Not converted') return 'Not converted';
+  if (['Scheduled', 'Confirmed'].includes(row.status)) return 'Upcoming';
+  return row.status;
+}
+
+function AssignedPatients({ rows, onUpdate, onFeedbackSave, toolbar, selectedId }) {
+  const selectedCard = useRef(null);
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
+  const term = query.trim().toLowerCase();
+  const statuses = [...new Set(rows.map(patientStatus))].sort();
+  const visible = rows.filter(row => (!status || patientStatus(row) === status)
+    && [row.patientName, row.patientPhone, row.specialty].some(value => String(value ?? '').toLowerCase().includes(term)));
+
+  useEffect(() => {
+    const card = selectedCard.current;
+    if (!card) return;
+    card.open = true;
+    card.querySelector('summary').focus();
+  }, [selectedId]);
+
+  return <section className="mint-assigned" aria-labelledby="assigned-patients-title">
+    <header><div><h1 id="assigned-patients-title">Assigned Patients</h1><p>Only appointments assigned to you appear here. Updates refresh every 30 seconds.</p></div><div className="mint-toolbar">{toolbar}</div></header>
+    <div className="mint-assigned-search">
+      <label><Icon name="search"/><input type="search" aria-label="Search assigned patients" placeholder="Search by name, phone or specialty..." value={query} onChange={event => setQuery(event.target.value)}/></label>
+      <details className="mint-assigned-filter"><summary aria-label="Filter by status" title="Filter by status"><Icon name="filter"/>{status && <span/>}</summary><label>Status<select value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{status && !statuses.includes(status) && <option>{status}</option>}{statuses.map(value => <option key={value}>{value}</option>)}</select></label></details>
+    </div>
+    <div className="mint-assigned-list">
+      {visible.map(row => {
+        const state = patientStatus(row);
+        const tone = state === 'Completed' ? 'green' : state === 'Upcoming' ? 'blue' : state === 'In Progress' ? 'amber' : 'red';
+        const date = new Date(row.scheduledAt);
+        return <details className={`mint-assigned-card ${tone}`} key={row.id} ref={row.id === selectedId ? selectedCard : null}>
+          <summary>
+            <span className="mint-assigned-person"><span className="mint-assigned-avatar"><Icon name="user"/></span><span><strong>{row.patientName}</strong><small>{row.specialty}</small></span><span className="mint-assigned-status"><Icon name={state === 'Completed' ? 'check' : state === 'Not converted' ? 'close' : 'clock'}/>{state}</span></span>
+            <span className="mint-assigned-meta"><span><Icon name="phone"/>{row.patientPhone}</span><span><Icon name="pin"/>{row.city}</span><time dateTime={row.scheduledAt} title="India Standard Time"><Icon name="calendar"/><span>{patientDate.format(date)}<small>{patientTime.format(date)}</small></span></time><Icon name="chevron"/></span>
+          </summary>
+          <div className="mint-assigned-detail"><a href={`tel:${row.patientPhone}`}>Call {row.patientName}</a><section className="mint-notes"><Icon name="note"/><div><h5>Coordination notes from admin</h5><p>{row.notes || 'No coordination notes added.'}</p></div></section><div className="mint-controls"><OutcomeField row={row} onSave={onUpdate}/><FeedbackForm row={row} onSave={onFeedbackSave}/></div></div>
+        </details>;
+      })}
+      {!visible.length && <div className="mint-empty" role="status"><h3>{rows.length ? 'No matching patients' : 'No patients assigned yet'}</h3><p>{rows.length ? 'Try a different search or status.' : 'Your assigned patients will appear here.'}</p></div>}
+    </div>
+  </section>;
+}
+
+const notificationDay = new Intl.DateTimeFormat('en-CA', { dateStyle: 'short', timeZone: 'Asia/Kolkata' });
+const notificationFilters = ['All', 'New Leads', 'Appointments', 'Outcomes'];
+
+function appointmentNotifications(appointments) {
+  return appointments.flatMap(row => {
+    const specialty = row.specialty ? ` for ${row.specialty}` : '';
+    const events = [{ category: 'New Leads', title: 'New Patient Lead', description: `A patient lead${specialty} has been assigned to you.`, icon: 'userAdd', date: row.createdAt }];
+    if (row.status === 'Completed') events.push({ category: 'Outcomes', title: 'Consultation Completed', description: 'A consultation has been marked as completed.', icon: 'check', date: row.updatedAt });
+    if (['Scheduled', 'Confirmed', 'Cancelled', 'No-show'].includes(row.status)) {
+      events.push({ category: 'Appointments', title: `Appointment ${row.status}`, description: `An appointment${specialty} is ${row.status.toLowerCase()}.`, icon: 'calendar', date: row.updatedAt || row.createdAt });
+    }
+    return events.map(event => ({ ...event, id: row.id, key: `${row.id}-${event.category}-${event.date || ''}`, timestamp: Date.parse(event.date) }));
+  }).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+}
+
+function NotificationsPage({ events, onClearAll, onBack, onSelect, toolbar }) {
+  const [filter, setFilter] = useState('All');
+  const today = notificationDay.format(Date.now());
+  const yesterday = notificationDay.format(Date.now() - 86400000);
+  const groups = new Map();
+  for (const event of events) {
+    if (filter !== 'All' && event.category !== filter) continue;
+    const day = Number.isFinite(event.timestamp) ? notificationDay.format(event.timestamp) : '';
+    const title = day === today ? 'Today' : day === yesterday ? 'Yesterday' : day ? patientDate.format(event.timestamp) : 'Recent updates';
+    if (!groups.has(title)) groups.set(title, []);
+    groups.get(title).push(event);
+  }
+
+  return <section className="mint-notifications" aria-labelledby="doctor-notifications-title">
+    <header><button type="button" className="mint-notifications-back" onClick={onBack} aria-label="Go back"><Icon name="back"/></button><div><h1 id="doctor-notifications-title">Notifications</h1><p>Latest updates on patient leads, appointments and consultations.</p></div><div className="mint-toolbar">{toolbar}</div></header>
+    <div className="mint-notification-filters" role="group" aria-label="Filter notifications">
+      {notificationFilters.map(label => <button type="button" key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}<span>{label === 'All' ? events.length : events.filter(event => event.category === label).length}</span></button>)}
+    </div>
+    {events.length > 0 && <div className="mint-notification-actions"><button type="button" className="mint-text-button" onClick={onClearAll}>Clear all</button></div>}
+    {[...groups].map(([title, entries]) => <section key={title} className={`mint-notification-group${title === 'Yesterday' ? ' yesterday' : ''}`}>
+      <h2>{title}</h2>
+      {entries.map(event => <button type="button" key={event.key} className="mint-notification-card" onClick={() => onSelect(event)}>
+        <span className={`mint-notification-icon${event.category === 'Appointments' ? ' appointment' : ''}`}><Icon name={event.icon}/></span><span className="mint-notification-copy"><strong>{event.title}</strong><span>{event.description}</span>{Number.isFinite(event.timestamp) && <time dateTime={event.date} title="India Standard Time"><Icon name="clock"/>{patientTime.format(event.timestamp)}</time>}</span><Icon name="chevron"/>
+      </button>)}
+    </section>)}
+    {!groups.size && <div className="mint-empty" role="status"><h3>No notifications</h3><p>{filter === 'All' ? 'Patient and appointment updates will appear here.' : 'There are no updates in this category.'}</p></div>}
+  </section>;
+}
+
 export function DoctorDashboard({ profile, appointments, busy, error, onRefresh, onPassword, onSignOut, onUpdate, onProfileSave, onFeedbackSave }) {
   const [page, setPage] = useState('Dashboard');
   const help = useRef(null);
-  const notifications = useRef(null);
+  const notificationOrigin = useRef('Dashboard');
+  const [selectedId, setSelectedId] = useState(null);
   const mobileMenu = useRef(null);
   const signOutDialog = useRef(null);
   const main = useRef(null);
   const doctor = profile.doctor;
+  const notificationStorageKey = `gmc-doctor-notifications:${doctor.id}`;
+  const [clearedNotifications, setClearedNotifications] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(notificationStorageKey));
+      return new Set([...(saved?.cleared ?? []), ...(saved?.seen ?? [])]);
+    } catch {
+      return new Set();
+    }
+  });
   const completed = appointments.filter(row => row.status === 'Completed');
   const scheduled = appointments.filter(row => ['Scheduled', 'Confirmed'].includes(row.status));
   const isDashboard = page === 'Dashboard';
-  const isAppointments = page === 'Appointments';
-  const isConnections = page === 'Patient Connections';
+  const isConnections = page === 'Assigned Patients';
   const isOutcomes = page === 'Outcomes';
-  const hasMobileCareLayout = isAppointments || isConnections || isOutcomes;
-  const hasRoomierCareLayout = isConnections || isOutcomes;
-  const careDescription = isOutcomes ? 'Review completed consultations and track their outcomes.'
-    : isConnections ? 'View your assigned patients and their consultation details.'
-      : 'Manage your assigned appointments and track consultation outcomes.';
+  const isNotifications = page === 'Notifications';
+  const events = appointmentNotifications(appointments).filter(event => !clearedNotifications.has(event.key));
+  const careDescription = 'Manage your patient appointments, schedules and consultations.';
   const rows = isOutcomes ? completed : appointments;
-  const heading = isOutcomes ? 'Consultation Outcomes' : isConnections ? 'Your Patient Connections' : 'Your Assigned Appointments';
+  const heading = 'Your Assigned Appointments';
 
   useEffect(() => {
     const mobileViewport = window.matchMedia('(max-width: 700px)');
@@ -166,14 +270,25 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
     return () => mobileViewport.removeEventListener('change', closeMenuOnDesktop);
   }, []);
 
-  function navigate(nextPage) {
+  function navigate(nextPage, appointmentId = null) {
+    setSelectedId(appointmentId);
     setPage(nextPage);
     main.current.focus();
     main.current.scrollIntoView({ block: 'start' });
   }
 
+  function clearNotifications(keys) {
+    const cleared = new Set([...clearedNotifications, ...keys]);
+    setClearedNotifications(cleared);
+    try {
+      localStorage.setItem(notificationStorageKey, JSON.stringify({ cleared: [...cleared] }));
+    } catch {
+      // Keep the current session usable when browser storage is unavailable.
+    }
+  }
+
   const toolbar = <>
-    <button className="mint-button mint-bell" aria-label="Appointment notifications" onClick={() => notifications.current.showModal()}><Icon name="bell"/>{scheduled.length > 0 && <span/>}</button>
+    <button className="mint-button mint-bell" aria-label="Notifications" aria-current={isNotifications ? 'page' : undefined} onClick={() => { if (!isNotifications) { notificationOrigin.current = page; navigate('Notifications'); } }}><Icon name="bell"/>{events.length > 0 && <span/>}</button>
     <button className="mint-button" onClick={onRefresh} disabled={busy}><Icon name="refresh"/>Refresh</button>
   </>;
   const accountActions = <>
@@ -181,7 +296,7 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
     <button className="mint-button solid" onClick={() => signOutDialog.current.showModal()}><Icon name="exit"/>Sign Out</button>
   </>;
 
-  return <div className={`mint-workspace${isDashboard ? ' mint-overview' : ''}${hasMobileCareLayout ? ' mint-care-page' : ''}${hasRoomierCareLayout ? ' mint-care-page-spaced' : ''}${isConnections ? ' mint-connections-page' : ''}`}>
+  return <div className={`mint-workspace${isDashboard ? ' mint-overview' : ''}${isOutcomes ? ' mint-care-page mint-outcomes-page' : ''}${isConnections ? ' mint-connections-page' : ''}${isNotifications ? ' mint-notifications-page' : ''}`}>
     <header className="mint-mobile-bar">
       <button className="mint-button mint-menu-button" aria-label="Open navigation" aria-haspopup="dialog" onClick={() => mobileMenu.current.showModal()}><Icon name="menu"/></button>
       <img src={brand} alt="GetMedConnect"/>
@@ -196,17 +311,26 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
         {page === 'Doctor Profile' ? <>
           <ProfileForm phoneLocked={profile.phoneSession} doctor={doctor} onSave={onProfileSave} onCancel={() => navigate('Dashboard')} Icon={Icon}/>
           <div className="mint-account">{accountActions}</div>
+        </> : isConnections ? <>
+          {error && <div className="notice notice-error" role="alert">{error}</div>}
+          <AssignedPatients rows={appointments} onUpdate={onUpdate} onFeedbackSave={onFeedbackSave} toolbar={toolbar} selectedId={selectedId}/>
+        </> : isNotifications ? <>
+          {error && <div className="notice notice-error" role="alert">{error}</div>}
+          <NotificationsPage events={events} onBack={() => navigate(notificationOrigin.current)} onSelect={event => {
+            clearNotifications([event.key]);
+            navigate('Assigned Patients', event.id);
+          }} onClearAll={() => clearNotifications(events.map(event => event.key))} toolbar={toolbar}/>
         </> : <>
-          {hasMobileCareLayout && <header className="mint-care-intro">
-            <h1>{page}</h1>
+          {isOutcomes && <header className="mint-care-intro">
+            <h1>Consultation Outcomes</h1>
             <p>{careDescription}</p>
           </header>}
           <header className="mint-header">
-            <div>
+            {isOutcomes ? <div><div className="mint-title"><h1>Consultation Outcomes</h1></div><p>{careDescription}</p></div> : <div>
               <p className="mint-greeting">Welcome back,</p>
               <div className="mint-title"><h1>Welcome, {doctor.name}</h1>{doctor.specialty && <span className="mint-specialty">{doctor.specialty}</span>}</div>
               {doctor.city && <p><Icon name="pin"/>{doctor.city}</p>}
-            </div>
+            </div>}
             <div className="mint-toolbar">{toolbar}</div>
           </header>
           {error && <div className="notice notice-error" role="alert">{error}</div>}
@@ -217,10 +341,10 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
               </div>
               <section className="mint-panel mint-visit-panel">
                 <header className="mint-section-heading">
-                  <div><h2><Icon name={isOutcomes ? 'chart' : 'calendar'}/>{heading}</h2>
-                    {isDashboard && <button className="mint-text-button" onClick={() => navigate('Appointments')}>View All <Icon name="arrow"/></button>}
+                  <div><h2><Icon name="calendar"/>{heading}</h2>
+                    {isDashboard && <button className="mint-text-button" onClick={() => navigate('Assigned Patients')}>View All <Icon name="arrow"/></button>}
                   </div>
-                  <p>{isOutcomes ? 'Review completed consultations and update their outcomes.' : 'Only appointments assigned to you appear here. Updates refresh every 30 seconds while this page is visible.'}</p>
+                  <p>Only appointments assigned to you appear here. Updates refresh every 30 seconds while this page is visible.</p>
                 </header>
                 <div className="mint-appointments">{rows.map(row => <article className="mint-appointment" key={row.id}>
                   <div className="mint-patient-heading"><div><p className="mint-eyebrow">Assigned patient</p><h4><span className="mint-avatar small"><Icon name="user"/></span>{row.patientName}</h4></div><span className={`mint-status ${row.status.toLowerCase()}`}><Icon name={row.status === 'Completed' ? 'check' : 'clock'}/>{row.status}</span></div>
@@ -234,14 +358,15 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
                 </article>)}</div>
                 {!rows.length && <div className="mint-empty">
                   <DashboardAsset name="empty-calendar" width="74" height="79"/>
-                  <h3>{isOutcomes ? 'No completed consultations yet' : isConnections ? 'No patient connections yet' : 'No appointments assigned yet'}</h3>
-                  <p>{isOutcomes ? 'Completed consultations will appear here.' : isConnections ? 'Patients will appear here when your care team assigns their consultations to you.' : 'Your care team will assign consultations here.'}</p>
+                  <h3>{isOutcomes && appointments.length > 0 ? 'No completed consultations yet' : 'No appointments assigned yet'}</h3>
+                  <p>{isOutcomes && appointments.length > 0 ? 'Completed consultations will appear here.' : 'Your care team will assign consultations here.'}</p>
                 </div>}
               </section>
+              {isOutcomes && <p className="mint-outcomes-limit">Showing outcomes from up to 200 recent appointments assigned to you. Refreshes every 30 seconds.</p>}
               {isDashboard && <section className="mint-panel mint-quick">
                 <h2><DashboardAsset name="quick-actions"/>Quick Actions</h2>
                 <div>{quickActions.map(([label, icon, destination]) => <button key={label} onClick={() => navigate(destination)}>
-                  {icon === 'manage' ? <DashboardAsset name={icon}/> : <Icon name={icon}/>}
+                  <Icon name={icon}/>
                   <span>{label}</span><Icon name="arrow"/>
                 </button>)}</div>
               </section>}
@@ -260,9 +385,10 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
                 <div><h3><DashboardAsset name="access"/>Portal Access</h3><strong>Enabled</strong><p>Your assigned patients and consultations.</p></div>
                 <div><h3><DashboardAsset name="updates"/>Appointment Updates</h3><strong>Every 30 seconds</strong><p>While your dashboard is visible.</p></div>
               </div>
+              {isOutcomes && <button type="button" className="mint-outcomes-support" onClick={() => help.current.showModal()}><Icon name="note"/><span>Need to update your profile or consultation timings? Contact your GetMedConnect administrator.</span></button>}
             </aside>
           </div>
-          {hasMobileCareLayout && <div className="mint-account mint-care-account">{accountActions}</div>}
+          {isOutcomes && <div className="mint-account mint-care-account">{accountActions}</div>}
         </>}
       </main>
     </div>
@@ -295,14 +421,6 @@ export function DoctorDashboard({ profile, appointments, busy, error, onRefresh,
       <h2 id="mint-help-title">Doctor account support</h2>
       <p>Contact the GetMedConnect administrator who set up your doctor account for help with access, profile details or appointments.</p>
       <form method="dialog"><button className="mint-button">Close</button></form>
-    </dialog>
-    <dialog className="mint-dialog" ref={notifications} aria-labelledby="mint-notifications-title">
-      <h2 id="mint-notifications-title">Appointment notifications</h2>
-      <p>{scheduled.length === 1 ? 'You have 1 scheduled or confirmed appointment.' : `You have ${scheduled.length} scheduled or confirmed appointments.`}</p>
-      <form method="dialog" className="mint-account">
-        <button type="button" className="mint-button" onClick={() => { notifications.current.close(); navigate('Appointments'); }}>View Appointments</button>
-        <button className="mint-button">Close</button>
-      </form>
     </dialog>
     <dialog className="mint-dialog" ref={signOutDialog} aria-labelledby="mint-sign-out-title">
       <h2 id="mint-sign-out-title">Sign out?</h2>

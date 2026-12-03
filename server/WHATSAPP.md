@@ -8,7 +8,7 @@ Set these values in the API hosting environment and restart or redeploy the API.
 
 | Variable | Value |
 |---|---|
-| `TWILIO_WHATSAPP_FROM` | `whatsapp:+15558810348` |
+| `TWILIO_WHATSAPP_FROM` | `whatsapp:+15558531395` |
 | `WHATSAPP_PATIENT_TEMPLATE` | `HXd394a1c5092dfc67bb036669932f79fb` |
 | `WHATSAPP_PATIENT_BOOKING_NO_REFERENCE_TEMPLATE` | `HX2c925261fda210786b279911b64e40af` |
 | `WHATSAPP_DOCTOR_TEMPLATE` | `HX6dd746fb6952dea36f67b2b689260b06` |
